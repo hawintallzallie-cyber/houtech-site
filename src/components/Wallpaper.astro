@@ -1,0 +1,76 @@
+---
+/*
+  Desktop wallpaper. ORIGINAL artwork in the mood of the Windows 10 (1903) light wallpaper:
+  bright cyan fading to deep blue, thin light lines, translucent glass panes with cyan edges.
+  NOT Microsoft's image (their wallpapers + the Windows logo are copyrighted/trademarked);
+  the glass forms a HouTech "H" instead. Pure SVG, a few KB, scales to any screen.
+*/
+// the H in light perspective (left edge further away, right edge nearer = taller)
+const L = { x1: 1245, x2: 1318 };   // left post
+const R = { x1: 1405, x2: 1605 };   // right post
+const top = (x: number) => 430 - (x - 1245) * 0.14;   // top edge rises to the right
+const bot = (x: number) => 695 + (x - 1245) * 0.14;   // bottom edge falls to the right
+const pane = (a: number, b: number, y1?: (x: number) => number, y2?: (x: number) => number) =>
+  `M${a} ${(y1 ?? top)(a)} L${b} ${(y1 ?? top)(b)} L${b} ${(y2 ?? bot)(b)} L${a} ${(y2 ?? bot)(a)} Z`;
+const midTop = (x: number) => 548 - (x - 1245) * 0.02;
+const midBot = (x: number) => 590 + (x - 1245) * 0.02;
+const panes = [pane(L.x1, L.x2), pane(R.x1, R.x2), pane(L.x2 + 8, R.x1 - 8, midTop, midBot)];
+---
+<div class="wallpaper" aria-hidden="true">
+  <svg viewBox="0 0 2000 1125" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="wp-bg" x1="0" y1=".6" x2="1" y2=".35">
+        <stop offset="0" stop-color="#00a6ef" />
+        <stop offset=".35" stop-color="#00a9f4" />
+        <stop offset=".62" stop-color="#0a86e8" />
+        <stop offset=".85" stop-color="#0757d1" />
+        <stop offset="1" stop-color="#0440bb" />
+      </linearGradient>
+      <radialGradient id="wp-floor" cx="35%" cy="78%" r="60%">
+        <stop offset="0" stop-color="#22c4ff" stop-opacity=".55" />
+        <stop offset="1" stop-color="#22c4ff" stop-opacity="0" />
+      </radialGradient>
+      <radialGradient id="wp-halo" cx="0" cy="0" r="1">
+        <stop offset="0" stop-color="#3fa0ff" stop-opacity=".9" />
+        <stop offset="1" stop-color="#3fa0ff" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="wp-wedge" x1="1" y1="0" x2="0" y2="0">
+        <stop offset="0" stop-color="#7fd6ff" stop-opacity=".35" />
+        <stop offset="1" stop-color="#7fd6ff" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="wp-glass" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3cb8ff" stop-opacity=".75" />
+        <stop offset=".7" stop-color="#22a4fb" stop-opacity=".7" />
+        <stop offset="1" stop-color="#4cc6ff" stop-opacity=".8" />
+      </linearGradient>
+      <filter id="wp-blur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="14" /></filter>
+      <filter id="wp-edge" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+    </defs>
+
+    <rect width="2000" height="1125" fill="url(#wp-bg)" />
+    <rect width="2000" height="1125" fill="url(#wp-floor)" />
+    <!-- soft light wedges fanning left from the H -->
+    <g filter="url(#wp-blur)">
+      <path d={`M${R.x2} ${top(R.x2)} L${L.x1} ${top(L.x1)} L0 520 L0 0 L300 0 Z`} fill="url(#wp-wedge)" opacity=".55" />
+      <path d={`M${L.x1} ${bot(L.x1)} L${R.x2} ${bot(R.x2)} L1100 1125 L0 1125 L0 860 Z`} fill="url(#wp-wedge)" opacity=".5" />
+    </g>
+    <!-- thin light lines, like the reference's beam edges -->
+    <g stroke="#9be6ff" stroke-width="2" opacity=".55" fill="none">
+      <path d={`M${R.x2} ${top(R.x2)} L300 0`} />
+      <path d={`M${L.x1} ${bot(L.x1)} L0 860`} />
+      <path d={`M${R.x2} ${bot(R.x2)} L1100 1125`} opacity=".6" />
+    </g>
+    <!-- glow behind the right edge -->
+    <ellipse cx={R.x2} cy="560" rx="170" ry="320" fill="url(#wp-halo)" filter="url(#wp-blur)" />
+    <!-- the H: translucent glass with bright cyan edges -->
+    {panes.map((d) => <path d={d} fill="url(#wp-glass)" />)}
+    <g filter="url(#wp-edge)">{panes.map((d) => <path d={d} fill="none" stroke="#8ff6ff" stroke-width="2.5" />)}</g>
+    <!-- floor reflection line across the lower panes -->
+    <path d={`M${L.x1} ${bot(L.x1) - 6} L${R.x2} 650`} stroke="#b8f3ff" stroke-width="1.5" opacity=".45" />
+  </svg>
+</div>
+
+<style>
+  .wallpaper { position: absolute; inset: 0; z-index: 0; background: #0a86e8; pointer-events: none; }
+  .wallpaper svg { width: 100%; height: 100%; display: block; }
+</style>

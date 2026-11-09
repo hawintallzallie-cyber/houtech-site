@@ -1,0 +1,270 @@
+---
+/*
+  Virtual-lab style instructions panel, docked right and overlapping the desk (it deliberately
+  cuts into the Claude Code window behind it). Layout follows the lab references in design-refs/;
+  branding is HouTech's own. Behaviour lives in src/scripts/lab.ts.
+*/
+import { lab } from '../data/lab';
+import { sessions } from '../data/landing';
+
+const svg = {
+  monitor: '<svg class="i-mon" viewBox="0 0 16 14" aria-hidden="true"><rect x="1" y="1" width="14" height="9" rx="1"/><path d="M5.5 13h5M8 10v3"/></svg>',
+  bulb: '<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 2a6.5 6.5 0 0 0-3.8 11.8c.6.5 1 1.3 1 2.1V17h5.6v-1.1c0-.8.4-1.6 1-2.1A6.5 6.5 0 0 0 10 2z"/><path d="M7.4 19.5h5.2M8.2 22h3.6"/></svg>',
+};
+const userOf = (slug: string) => sessions.find((s) => s.slug === slug)?.host.split('@')[0] ?? slug;
+
+// turn the DRAFT text tokens into markup (trusted local content only)
+const rich = (s: string) =>
+  s.replace(/\{(\w+):([^}|]+)(?:\|([^}]+))?\}/g, (_, kind: string, arg: string, label?: string) => {
+    switch (kind) {
+      case 'win': return `<a href="#" class="winlink" data-win="${arg}">${svg.monitor}${label ?? arg}</a>`;
+      case 'key': return `<button type="button" class="keychip" data-key="${arg}">${label ?? arg}</button>`;
+      case 'type': return `<button type="button" class="typechip" data-type="${arg}" aria-label="Type ${userOf(arg)} into the HouTech Configuration window"><span class="tt" aria-hidden="true">T</span><code>${userOf(arg)}</code></button>`;
+      case 'tab': return `<a href="#" class="tablink" data-goto-tab="${arg}"><b>${label ?? arg}</b></a>`;
+      default: return label ?? arg;
+    }
+  });
+
+let n = 0; // step numbers run on across pages, like the real thing
+const pages = lab.pages.map((p) => ({ ...p, steps: p.steps.map((s) => ({ ...s, n: ++n })) }));
+---
+<aside class="lab" id="lab" aria-label="Lab instructions">
+  <header class="lab-hd">
+    <div>
+      <h2 class="lab-title">{lab.title}</h2>
+      <p class="lab-timer"><span data-minutes>{lab.minutes}</span> Minutes Remaining</p>
+    </div>
+    <button type="button" class="burger" data-collapse aria-expanded="true" aria-controls="lab-body" aria-label="Hide instructions">
+      <span></span><span></span><span></span>
+    </button>
+  </header>
+
+  <div class="lab-body" id="lab-body">
+    <nav class="lab-tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" aria-controls="tab-instructions" data-tab="instructions">Instructions</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="tab-resources" data-tab="resources">Resources</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="tab-help" data-tab="help">Help</button>
+      <label class="zoom">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="M10.2 10.2L15 15"/></svg>
+        <input type="range" min="80" max="150" step="10" value="100" data-zoom aria-label="Instructions text size" />
+        <span data-zoom-out>100%</span>
+      </label>
+    </nav>
+
+    <div class="lab-scroll">
+      <!-- Instructions: one section per page -->
+      <section id="tab-instructions" role="tabpanel" data-panel="instructions" class="pane prose">
+        {pages.map((p, pi) => (
+          <div class="page" data-page={pi} hidden={pi !== 0}>
+            <h3 class="page-hd">{p.heading}</h3>
+            {p.intro && <ul class="intro">{p.intro.map((t) => <li set:html={rich(t)} />)}</ul>}
+            <ol class="steps">
+              {p.steps.map((s) => (
+                <li data-step={s.auto}>
+                  <label class="tick">
+                    <input type="checkbox" data-check={s.auto} />
+                    <span class="box" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.4 2.4 4.6-5" /></svg></span>
+                    <span class="sr">Step {s.n} done</span>
+                  </label>
+                  <span class="num">{s.n}.</span>
+                  <div class="body">
+                    <p set:html={rich(s.text)} />
+                    {s.tip && <div class="tip"><span class="bulb" set:html={svg.bulb} /><p set:html={rich(s.tip)} /></div>}
+                    {s.more && <p set:html={rich(s.more)} />}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </section>
+
+      <!-- Resources -->
+      <section id="tab-resources" role="tabpanel" data-panel="resources" class="pane" hidden>
+        {sessions.map((s, i) => (
+          <article class="vm" data-vm={s.slug} data-open-card={i === 0 ? '' : undefined}>
+            <button type="button" class="vm-head" data-vm-toggle aria-expanded={i === 0 ? 'true' : 'false'}>
+              <span class="thumb" aria-hidden="true"><span>login as: {s.host.split('@')[0]}</span><span class="tcur"></span></span>
+              <span class="vm-name">{s.name}</span>
+            </button>
+            <div class="vm-body">
+              <div class="cred"><span class="k">Username</span><button type="button" class="t" data-type={s.slug} aria-label={`Type ${s.host.split('@')[0]} into the HouTech Configuration window`}>T</button><span class="v">{s.host.split('@')[0]}</span></div>
+              <div class="cred"><span class="k">Key</span><span class="t ghost" aria-hidden="true">T</span><span class="v green">houtech-visitor</span></div>
+              <label class="dvd"><span>DVD Drive</span>
+                <select>
+                  <option>No Media</option>
+                  <option disabled>resume.iso (coming soon)</option>
+                </select>
+              </label>
+              <button type="button" class="cad" data-key="cad">Ctrl+Alt+Delete</button>
+              <a class="newwin" href={`/session/${s.slug}`} target="_blank" rel="noopener">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4.5" width="10" height="10"/><path d="M4.5 4.5v-3h10v10h-3"/></svg>Open in new window
+              </a>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      <!-- Help -->
+      <section id="tab-help" role="tabpanel" data-panel="help" class="pane prose" hidden>
+        {lab.help.map((p) => <p set:html={p} />)}
+        <ul class="skip">
+          {sessions.map((s) => <li><a href={`/session/${s.slug}`}>{s.name}</a></li>)}
+        </ul>
+      </section>
+    </div>
+
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Tasks complete">
+      <span class="fill" data-fill></span>
+      <span class="ptext"><span data-pct>0</span>% Tasks Complete</span>
+    </div>
+    <footer class="lab-ft">
+      <button type="button" class="prev" data-prev disabled><svg viewBox="0 0 8 14" aria-hidden="true"><path d="M7 1L1 7l6 6"/></svg> Previous</button>
+      <button type="button" class="next" data-next><span data-next-label>Next: {pages[1]?.heading}</span> <svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></button>
+    </footer>
+  </div>
+</aside>
+
+<style>
+  .lab {
+    --blue: #0f62b5; --link: #1a5fb4; --ink: #1b1b1b; --muted: #555; --line: #d6d6d6; --green: #107c10;
+    --zoom: 1;
+    /* docked beside the VM viewer, full height, like the lab */
+    position: relative; z-index: 5; flex: none;
+    width: clamp(330px, 23vw, 390px); height: 100%;
+    display: flex; flex-direction: column;
+    background: #fff; color: var(--ink);
+    font: 15px/1.45 'Segoe UI', 'Segoe UI Variable Text', system-ui, sans-serif;
+    border-left: 1px solid #bfbfbf;
+    transition: width var(--dur-base) var(--ease-out);
+  }
+  .lab svg { fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+  /* header */
+  .lab-hd { flex: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 16px 16px; background: var(--blue); color: #fff; }
+  .lab-title { all: unset; display: block; font-size: 16px; font-weight: 400; line-height: 1.35; font-variation-settings: normal; }
+  .lab-timer { margin: 6px 0 0; font-size: 14px; opacity: .95; }
+  .burger { all: unset; flex: none; display: grid; gap: 5px; padding: 8px 6px; cursor: pointer; border-radius: 3px; }
+  .burger span { display: block; width: 26px; height: 2px; background: #fff; }
+  .burger:hover { background: #ffffff26; }
+  .burger:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+  .lab-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+  /* tabs + zoom */
+  .lab-tabs { flex: none; display: flex; align-items: stretch; gap: 2px; padding: 0 6px 0 8px; background: #f2f2f2; border-bottom: 1px solid var(--line); }
+  .lab-tabs [role=tab] { all: unset; padding: 10px 7px 8px; font-size: 15px; cursor: pointer; border-bottom: 3px solid transparent; color: #222; }
+  .lab-tabs [role=tab]:hover { background: #e6e6e6; }
+  .lab-tabs [role=tab][aria-selected=true] { border-bottom-color: var(--blue); }
+  .lab-tabs [role=tab]:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .zoom { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 13px; color: #333; min-width: 0; flex: 0 1 auto; }
+  .zoom svg { width: 15px; height: 15px; flex: none; }
+  .zoom input { width: 100%; min-width: 30px; max-width: 80px; flex: 1 1 60px; accent-color: #888; }
+  .zoom span { flex: none; }
+
+  /* scrolling content */
+  .lab-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 18px 10px; scrollbar-width: thin; scrollbar-color: #c1c1c1 #f1f1f1; }
+  .prose { font-size: calc(15px * var(--zoom)); }
+  .prose p { margin: 0 0 12px; }
+  .page-hd { all: unset; display: block; font-size: 1.15em; font-weight: 600; margin: 2px 0 10px 52px; font-variation-settings: normal; }
+  .intro { margin: 0 0 14px; padding-left: 70px; }
+  .intro li { margin-bottom: 8px; }
+  .intro li::marker { font-size: .9em; }
+  .steps { list-style: none; margin: 0; padding: 0; }
+  .steps > li { display: grid; grid-template-columns: 30px 22px 1fr; align-items: start; margin-bottom: 6px; padding-top: 2px; border-radius: 3px; transition: background-color var(--dur-base); }
+  .steps > li.pulse { background: #fff7c2; }
+  .body { min-width: 0; }
+
+  /* inline tokens (set:html content is outside Astro's scoping, hence :global) */
+  .prose :global(.winlink) { color: var(--link); text-decoration: none; white-space: nowrap; }
+  .prose :global(.winlink:hover) { text-decoration: underline; }
+  .prose :global(.i-mon) { width: 17px; height: 15px; margin-right: 4px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+  .prose :global(.tablink) { color: var(--link); text-decoration: none; }
+  .prose :global(.tablink:hover) { text-decoration: underline; }
+  .prose :global(.keychip) { font: inherit; font-size: .9em; color: var(--link); background: #fff; border: 1px solid var(--link); border-radius: 3px; padding: 0 5px; line-height: 1.5; cursor: pointer; }
+  .prose :global(.keychip:hover) { background: #e8f0fb; }
+  .prose :global(.keychip:active) { background: #d4e3f7; }
+  .prose :global(.typechip) { all: unset; display: inline-flex; align-items: stretch; gap: 4px; vertical-align: middle; cursor: pointer; }
+  .prose :global(.typechip .tt) { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid #444; font: 14px Georgia, 'Times New Roman', serif; color: #222; }
+  .prose :global(.typechip code) { font: .9em 'Cascadia Mono', Consolas, var(--font-mono); background: #e9e9e9; padding: 1px 6px; color: #222; }
+  .prose :global(.typechip:hover .tt) { background: #f1f1f1; }
+  .prose :global(.typechip:focus-visible), .prose :global(.keychip:focus-visible), .prose :global(.winlink:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* tip callout */
+  .tip { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; border: 1px solid #c8c8c8; border-radius: 4px; padding: 10px 12px; margin: 0 0 12px; background: #fafafa; }
+  .tip p { margin: 0; }
+  .bulb { color: #444; padding-top: 2px; }
+  .bulb :global(svg) { width: 20px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+
+  /* check boxes */
+  .tick { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; cursor: pointer; }
+  .tick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .box { width: 18px; height: 18px; border: 1.5px solid #333; display: grid; place-items: center; background: #fff; transition: background-color var(--dur-fast); }
+  .box svg { width: 12px; height: 12px; stroke: #fff; stroke-width: 2; opacity: 0; }
+  .tick:hover .box { background: #fffbd6; }
+  .tick input:checked + .box { background: var(--green); border-color: var(--green); }
+  .tick input:checked + .box svg { opacity: 1; }
+  .tick input:focus-visible + .box { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* resources */
+  #tab-resources { padding-left: 6px; }
+  .vm { margin: 0 -6px 10px; }
+  .vm[data-open-card] { background: #f0f0f0; }
+  .vm-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px; cursor: pointer; }
+  .vm-head:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .thumb { flex: none; width: 96px; height: 54px; background: linear-gradient(160deg, #10131a, #000); color: #bbb; font: 7px/1.3 'Cascadia Mono', Consolas, var(--font-mono); padding: 4px 5px; box-sizing: border-box; display: block; }
+  .tcur { display: inline-block; width: 4px; height: 7px; background: #bbb; vertical-align: -1px; margin-left: 1px; }
+  .vm-name { flex: 1; text-align: center; font-weight: 700; font-size: 17px; }
+  .vm-body { display: none; padding: 0 12px 14px; }
+  .vm[data-open-card] .vm-body { display: block; }
+  .cred { display: grid; grid-template-columns: 84px 26px 1fr; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--muted); }
+  .cred .k { text-align: right; padding-right: 4px; }
+  .t { all: unset; box-sizing: border-box; width: 24px; height: 24px; display: grid; place-items: center; border: 1.5px solid #2e7d32; color: #2e7d32; font: 15px Georgia, 'Times New Roman', serif; cursor: pointer; }
+  .t:hover { background: #e8f5e9; }
+  .t:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .t.ghost { opacity: .5; cursor: default; }
+  .cred .v { color: #222; padding: 0 4px; }
+  .cred .v.typed { background: #cfcfcf; }
+  .cred .v.green { color: #2e7d32; }
+  .dvd { display: flex; flex-direction: column; gap: 4px; margin: 12px 0; font-size: 15px; }
+  .dvd select { width: 160px; font: inherit; padding: 6px 8px; border: 1px solid #555; background: #fff; color: #111; }
+  .cad { font: 14px 'Segoe UI', system-ui, sans-serif; padding: 8px 16px; border: 1px solid #b5b5b5; background: #c8c8c8; color: #111; cursor: pointer; }
+  .cad:hover { background: #bcbcbc; }
+  .cad:active { background: #adadad; }
+  .newwin { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: #2a6ebb; text-decoration: none; }
+  .newwin:hover { text-decoration: underline; }
+  .newwin svg { width: 16px; height: 16px; }
+  #tab-help { padding-left: 8px; }
+  .skip { margin: 0; padding-left: 20px; }
+  .skip a { color: #2a6ebb; }
+
+  /* progress + footer */
+  .progress { flex: none; position: relative; height: 22px; margin: 0 4px; background: #bdbdbd; overflow: hidden; }
+  .fill { position: absolute; inset: 0 auto 0 0; width: 0%; background: var(--blue); transition: width var(--dur-slow) var(--ease-out); }
+  .ptext { position: relative; display: block; text-align: center; color: #fff; font-size: 14px; line-height: 22px; }
+  .lab-ft { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 10px; border-top: 1px solid #ececec; gap: 6px; }
+  .prev, .next { all: unset; display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 15px; cursor: pointer; border-radius: 2px; white-space: nowrap; }
+  .next { margin-left: auto; padding-left: 12px; border-left: 1px solid #ccc; border-radius: 0 2px 2px 0; min-width: 0; }
+  .next span { overflow: hidden; text-overflow: ellipsis; }
+  .prev:hover:not(:disabled), .next:hover { background: #f0f0f0; }
+  .prev:disabled { color: #9a9a9a; cursor: default; }
+  .prev:focus-visible, .next:focus-visible { outline: 2px solid var(--blue); }
+  .prev svg, .next svg { width: 8px; height: 14px; flex: none; }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* collapsed: slides off to the right, header stays as a pull tab */
+  .lab.collapsed { width: 54px; background: var(--blue); }
+  .lab.collapsed .lab-body { display: none; }
+  .lab.collapsed .lab-hd { padding: 10px 8px; }
+  .lab.collapsed .burger { order: -1; }
+  .lab.collapsed .lab-hd > div { visibility: hidden; }
+
+  @media (max-width: 960px) {
+    .lab { width: auto; height: auto; max-height: 75svh; border-left: 0; }
+    .lab.collapsed { width: auto; }
+    .lab.collapsed .burger { order: 0; }
+    .lab.collapsed .lab-hd { padding: 14px 16px 16px; }
+    .lab.collapsed .lab-hd > div { visibility: visible; }
+  }
+</style>

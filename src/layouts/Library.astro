@@ -1,0 +1,28 @@
+---
+import Base from './Base.astro';
+import { tabs } from '../data/library';
+const { title } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const isCurrent = (href: string) => (href === '/blog' ? path === '/blog' || path.startsWith('/blog/case-studies') : path.startsWith(href));
+---
+<Base title={title}>
+  <header class="top wrap">
+    <a class="brand" href="/blog">HouTech</a>
+    <nav aria-label="Sections">
+      {tabs.map((t) => <a href={t.href} aria-current={isCurrent(t.href) ? 'page' : undefined}>{t.label}</a>)}
+    </nav>
+    <a class="switch" href="/">Interactive portfolio</a>
+  </header>
+  <main class="wrap page"><slot /></main>
+</Base>
+
+<style>
+  .top { display: flex; align-items: center; gap: var(--space-5); padding-block: var(--space-4); border-bottom: 1px solid var(--color-line); flex-wrap: wrap; }
+  .brand { font-weight: 800; font-variation-settings: 'wdth' 125; font-size: 1.2rem; color: var(--color-text); text-decoration: none; }
+  nav { display: flex; gap: var(--space-4); flex-wrap: wrap; }
+  nav a, .switch { color: var(--color-muted); text-decoration: none; }
+  nav a:hover, .switch:hover, nav a[aria-current] { color: var(--color-text); }
+  nav a[aria-current] { box-shadow: 0 2px 0 var(--color-gold); }
+  .switch { margin-left: auto; }
+  .page { max-width: 44rem; padding-block: var(--space-6); }
+</style>

@@ -1,0 +1,56 @@
+@import './tokens.css';
+
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  font-variation-settings: 'wdth' 100;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-variation-settings: 'wdth' 125;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+p { margin: 0; max-width: 60ch; }
+a { color: inherit; }
+::selection { background: var(--color-gold); color: var(--color-bg); }
+
+.wrap { width: 100%; max-width: var(--max-width); margin-inline: auto; padding-inline: var(--gutter); }
+/* console takeover (scripts/takeover.ts): lines are created by JS, so these styles are global */
+.console.takeover { box-shadow: 0 0 0 1px #ffffff26, 0 30px 120px #000c; }
+.tk-line { min-height: 1.45em; }
+.tk-ph { color: #e5c07b; font-style: italic; }
+.tk-cursor { display: inline-block; width: .6em; height: 1.1em; vertical-align: text-bottom; background: currentColor; animation: tk-blink 1.05s steps(1) infinite; }
+@keyframes tk-blink { 50% { opacity: 0; } }
+
+/* lab panel "select this window" highlight */
+.lab-flash { animation: lab-flash 1.4s ease-out; }
+@keyframes lab-flash {
+  0%, 40% { outline: 3px solid #ffd54a; outline-offset: 3px; }
+  100% { outline: 3px solid #ffd54a00; outline-offset: 8px; }
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.placeholder { color: var(--color-muted); font-style: italic; }
+
+/* Motion starts hidden only when JS + motion are allowed (no flash, no stuck-hidden content) */
+.js-motion [data-reveal] { opacity: 0; transform: translateY(var(--rise)); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

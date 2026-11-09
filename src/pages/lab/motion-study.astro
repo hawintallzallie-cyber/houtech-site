@@ -1,0 +1,70 @@
+---
+import Base from '../../layouts/Base.astro';
+/*
+  MOTION STUDY (not the real home page). Purpose: let the user judge the feel:
+  headline reveal, scroll reveals with stagger, a self-drawing network path with a travelling packet.
+  All sentences are placeholders; the user writes every published word.
+*/
+const blocks = [
+  { k: 'The problem', v: '[placeholder: your words]' },
+  { k: 'How AI helped', v: '[placeholder: your words]' },
+  { k: 'What I decided', v: '[placeholder: your words]' },
+  { k: 'How I verified it', v: '[placeholder: your words]' },
+];
+---
+<Base title="HouTech: motion study">
+  <header class="wrap hero">
+    <p class="label" data-reveal>Motion study 01 / not final copy</p>
+    <h1 data-split>HouTech<span class="dot">.</span></h1>
+    <p class="placeholder" data-reveal>[placeholder: one line about you, in your words]</p>
+  </header>
+
+  <section class="wrap section">
+    <p class="label" data-reveal>Project block (same on every project page)</p>
+    <div class="grid">
+      {blocks.map((b) => (
+        <article class="card" data-reveal>
+          <h3 class="label">{b.k}</h3>
+          <p class="placeholder">{b.v}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <p class="label" data-reveal>Diagram motion: a frame's path to the IOT VLAN</p>
+    <svg class="net" viewBox="0 0 960 300" role="img" aria-label="Internet to OPNsense to core-sw1 port 21 tagged, out port 13 untagged to an IOT device">
+      <path id="route" d="M 80 150 H 330 M 330 150 H 600 C 680 150 700 230 780 230 H 880"
+            fill="none" stroke="var(--color-line)" stroke-width="2" />
+      <path d="M 80 150 H 330 M 330 150 H 600 C 680 150 700 230 780 230 H 880"
+            fill="none" stroke="var(--vlan-iot)" stroke-width="2" data-draw />
+      <path id="hop" d="M 80 150 H 600 C 680 150 700 230 780 230 H 880" fill="none" stroke="none" />
+      <circle r="6" fill="var(--vlan-iot)" data-packet="hop" />
+      <g class="node"><rect x="20" y="120" width="120" height="60" /><text x="80" y="155">Internet</text></g>
+      <g class="node"><rect x="270" y="120" width="120" height="60" /><text x="330" y="155">OPNsense</text></g>
+      <g class="node"><rect x="540" y="120" width="120" height="60" /><text x="600" y="155">core-sw1</text></g>
+      <g class="node"><rect x="820" y="200" width="120" height="60" /><text x="880" y="235">IOT device</text></g>
+      <text class="tag" x="465" y="138">port 21 · tagged 40</text>
+      <text class="tag" x="700" y="275">port 13 · untagged</text>
+    </svg>
+  </section>
+
+  <footer class="wrap section">
+    <p class="label">Tokens: 3 speeds · 2 curves · 1 stagger · 1 rise distance</p>
+  </footer>
+</Base>
+
+<style>
+  .hero { min-height: 88svh; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-4); padding-block: var(--space-6); }
+  .hero h1 { font-size: var(--text-hero); color: var(--color-text); }
+  .hero h1 .dot { color: var(--color-gold); }
+  .section { padding-block: var(--space-7); display: grid; gap: var(--space-5); border-top: 1px solid var(--color-line); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3); }
+  .card { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius); padding: var(--space-4); display: grid; gap: var(--space-3); transition: border-color var(--dur-fast) var(--ease-out); }
+  .card:hover { border-color: var(--color-gold); }
+  .card h3 { color: var(--color-gold); }
+  .net { width: 100%; height: auto; overflow: visible; }
+  .node rect { fill: var(--color-surface); stroke: var(--color-line); rx: 4; }
+  .node text { fill: var(--color-text); font: 600 15px var(--font-mono); text-anchor: middle; }
+  .tag { fill: var(--color-muted); font: 12px var(--font-mono); text-anchor: middle; }
+</style>

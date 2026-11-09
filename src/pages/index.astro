@@ -1,0 +1,155 @@
+---
+import Base from '../layouts/Base.astro';
+import Console from '../components/Console.astro';
+import PuttyDialog from '../components/PuttyDialog.astro';
+import LabPanel from '../components/LabPanel.astro';
+import Wallpaper from '../components/Wallpaper.astro';
+import Taskbar from '../components/Taskbar.astro';
+import { consoles } from '../data/landing';
+import '../styles/idrac.css';
+import '../styles/projects.css';
+import '../styles/exam.css';
+import '../styles/proxmox.css';
+/*
+  Landing = a virtual-lab screen (layout from design-refs/2026-11-08_ref-lab-*):
+    left  = VM viewer: black toolbar (lightning / display menus, pinned VM name, signal) over a
+            remote desktop that is slightly wider than the viewer, so it scrolls like the real thing
+    right = lab instructions panel
+  Inside the "VM": original Windows 10 style desktop, four consoles, the HouTech Configuration
+  (PuTTY-style) dialog and the taskbar. Saved Sessions = visitor types; Open connects.
+*/
+const VM_NAME = 'Desk01';
+---
+<Base title="HouTech">
+  <div class="lab-ui">
+    <section class="viewer" aria-label={`Virtual machine ${VM_NAME}`}>
+      <div class="vbar">
+        <div class="vbar-l">
+          <div class="vmenu">
+            <button type="button" class="vbtn" data-vmenu="keys" aria-haspopup="menu" aria-expanded="false" aria-label="Send keys" title="Send keys">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 1L3 9h4.5L6 15l7-8.5H8.5z" /></svg>
+            </button>
+            <ul class="menu" role="menu" hidden data-menu="keys">
+              <li><button type="button" role="menuitem" data-act="cad">Ctrl+Alt+Delete</button></li>
+              <li><button type="button" role="menuitem" data-act="start">Start key</button></li>
+              <li><button type="button" role="menuitem" data-act="esc">Escape</button></li>
+            </ul>
+          </div>
+          <div class="vmenu">
+            <button type="button" class="vbtn" data-vmenu="display" aria-haspopup="menu" aria-expanded="false" aria-label="Display" title="Display">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="13" height="9" /><path d="M5.5 14h5M8 11v3" /></svg>
+            </button>
+            <ul class="menu" role="menu" hidden data-menu="display">
+              <li><button type="button" role="menuitem" data-act="full">Full Screen</button></li>
+              <li><button type="button" role="menuitem" data-act="fit" aria-checked="false">Fit to Window</button></li>
+              <li><button type="button" role="menuitem" data-act="refresh">Refresh Display</button></li>
+            </ul>
+          </div>
+        </div>
+        <div class="vbar-c">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5h4M7 1.5v4.5L4.5 9h7L9 6V1.5M8 9v5.5" /></svg>
+          <span>{VM_NAME}</span>
+        </div>
+        <div class="vbar-r" title="Connection quality: excellent">
+          <svg viewBox="0 0 16 12" aria-hidden="true"><path d="M2 11v-2M6 11V7M10 11V4M14 11V1" /></svg>
+        </div>
+      </div>
+
+      <div class="vscreen" data-vscreen>
+        <div class="vm" data-vm-screen>
+          <Wallpaper />
+          <main class="desk">
+            {consoles.map((c) => <Console {...c} />)}
+            <div class="center"><PuttyDialog /></div>
+          </main>
+          <Taskbar />
+        </div>
+      </div>
+    </section>
+
+    <LabPanel />
+  </div>
+  <div class="connect" id="connect" hidden aria-live="polite"><pre id="connect-text"></pre></div>
+  <nav class="gate" id="gate" aria-label="Choose how to view this portfolio">
+    <a href="/" data-enter>Interactive portfolio</a>
+    <a href="/blog">Blog portfolio</a>
+  </nav>
+  <script is:inline>try { if (sessionStorage.getItem('houtech-entered')) document.getElementById('gate').remove(); } catch (e) {}</script>
+</Base>
+
+<style>
+  .lab-ui { height: 100svh; display: flex; background: #000; }
+
+  /* ---- VM viewer ---- */
+  .viewer { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #000; }
+  .vbar { flex: none; height: 26px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: #000; color: #fff; font: 12px 'Segoe UI', system-ui, sans-serif; user-select: none; position: relative; z-index: 9; }
+  .vbar svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+  .vbar-l { display: flex; height: 100%; }
+  .vbtn { all: unset; width: 34px; height: 26px; display: grid; place-items: center; cursor: pointer; }
+  .vbtn:hover, .vbtn[aria-expanded=true] { background: #333; }
+  .vbtn:focus-visible { outline: 1px solid #fff; outline-offset: -2px; }
+  .vbtn[data-vmenu=keys] svg { fill: currentColor; stroke: none; }
+  .vmenu { position: relative; }
+  .menu { position: absolute; top: 26px; left: 0; min-width: 170px; margin: 0; padding: 4px 0; list-style: none; background: #fff; color: #111; box-shadow: 0 6px 20px #0008; }
+  .menu button { all: unset; box-sizing: border-box; width: 100%; padding: 7px 14px; font: 14px 'Segoe UI', system-ui, sans-serif; cursor: pointer; }
+  .menu button:hover, .menu button:focus-visible { background: #e5f1fb; }
+  .menu button[aria-checked=true]::after { content: ' ✓'; }
+  .vbar-c { display: flex; align-items: center; gap: 8px; }
+  .vbar-c svg { width: 13px; height: 13px; }
+  .vbar-r { justify-self: end; padding-right: 10px; display: grid; place-items: center; }
+  .vbar-r svg { stroke-width: 2; }
+
+  /* the remote screen: a bit wider than the viewer, so it scrolls like the lab's VM pane */
+  .vscreen { flex: 1; min-height: 0; overflow-x: auto; overflow-y: scroll; background: #000; }
+  .vm { position: relative; width: calc(100% + 32px); min-width: 1100px; height: 100%; min-height: 640px; overflow: hidden; }
+  .vscreen.fit .vm { width: 100%; min-width: 0; }
+
+  .desk {
+    --taskbar: 40px;
+    position: relative; z-index: 1;
+    height: calc(100% - var(--taskbar)); padding: 24px; display: grid; gap: 22px;
+    grid-template-columns: 1fr 1fr 1.05fr;
+    grid-template-rows: 0.75fr 1.4fr 1fr;
+    grid-template-areas: 'a a d' 'b p d' 'b c d';
+  }
+  .center { grid-area: p; display: grid; place-items: center; z-index: 2; pointer-events: none; min-height: 0; }
+  .center > :global(*) { pointer-events: auto; }
+  .connect { position: fixed; inset: 0; z-index: 20; background: #000; color: #ccc; padding: 24px; font: 15px/1.5 'Cascadia Mono', Consolas, var(--font-mono); }
+  .connect pre { margin: 0; white-space: pre-wrap; }
+
+  /* first screen: the live desk, blurred, split into two choices */
+  .gate { position: fixed; inset: 0; z-index: 100; display: flex; background: #000a; backdrop-filter: blur(16px); transition: opacity .4s; }
+  .gate.gone { opacity: 0; pointer-events: none; }
+  .gate a { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; color: #fff; text-decoration: none; font-size: clamp(1.75rem, 3.2vw, 3rem); font-weight: 800; font-variation-settings: 'wdth' 125; transition: flex-grow var(--dur-base) var(--ease-out), opacity var(--dur-fast), background-color var(--dur-fast); }
+  .gate a + a { border-left: 1px solid #fff3; }
+  .gate a:hover, .gate a:focus-visible { flex-grow: 1.2; background: #ffffff14; }
+  .gate:hover a:not(:hover) { opacity: .55; }
+  .gate a:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
+  @media (max-width: 640px) { .gate { flex-direction: column; } .gate a + a { border-left: 0; border-top: 1px solid #fff3; } }
+
+  @media (max-width: 960px) {
+    .lab-ui { height: auto; flex-direction: column-reverse; }
+    .vscreen { overflow: visible; }
+    .vm { width: 100%; min-width: 0; height: auto; min-height: 0; }
+    .desk { height: auto; padding-bottom: calc(14px + var(--taskbar)); grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: 'p' 'd' 'a' 'b' 'c'; }
+    .center { padding-block: 24px; }
+    .desk :global(.console) { height: 260px; }
+  }
+</style>
+
+<script>
+  import { initLanding } from '../scripts/landing';
+  import { initLab } from '../scripts/lab';
+  import { initTaskbar } from '../scripts/taskbar';
+  import { initViewer } from '../scripts/viewer';
+  document.addEventListener('astro:page-load', () => {
+    initLab(); initLanding(); initTaskbar(); initViewer();
+    const gate = document.getElementById('gate');
+    gate?.querySelector('[data-enter]')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      try { sessionStorage.setItem('houtech-entered', '1'); } catch {}
+      gate.classList.add('gone');
+      setTimeout(() => gate.remove(), 450);
+    });
+  });
+</script>

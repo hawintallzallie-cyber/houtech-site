@@ -1,0 +1,26 @@
+---
+import Library from '../../../layouts/Library.astro';
+import { caseStudies, sections } from '../../../data/library';
+
+export function getStaticPaths() {
+  return caseStudies.filter((c) => !c.href).map((c) => ({ params: { slug: c.slug }, props: { c } }));
+}
+const { c } = Astro.props;
+/* One template for every case study. The user writes each section. */
+---
+<Library title={`HouTech: ${c.title}`}>
+  <h1>{c.title}</h1>
+  {sections.map((s) => (
+    <section>
+      <h2>{s}</h2>
+      <p class="placeholder">[placeholder: in your words]</p>
+    </section>
+  ))}
+</Library>
+
+<style>
+  h1 { font-size: clamp(2rem, 4vw, 3rem); margin: 0 0 var(--space-6); line-height: 1.1; }
+  section { margin-bottom: var(--space-5); }
+  h2 { font-size: 1.25rem; margin: 0 0 var(--space-2); }
+  p { margin: 0; }
+</style>

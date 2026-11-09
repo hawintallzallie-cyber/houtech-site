@@ -1,0 +1,23 @@
+---
+import Base from '../../layouts/Base.astro';
+import { sessions } from '../../data/landing';
+
+export function getStaticPaths() {
+  return sessions.map((s) => ({ params: { slug: s.slug }, props: { s } }));
+}
+const { s } = Astro.props;
+/* PLACEHOLDER session page: the user decides what each visitor type sees and writes the words. */
+---
+<Base title={`HouTech: ${s.name}`}>
+  <main class="wrap page">
+    <h1 data-split>{s.name}<span class="dot">.</span></h1>
+    <p class="placeholder" data-reveal>[placeholder: what a {s.name.toLowerCase()} should see first, in your words]</p>
+    <p data-reveal><a href="/">Disconnect</a></p>
+  </main>
+</Base>
+
+<style>
+  .page { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; gap: var(--space-4); }
+  h1 { font-size: var(--text-hero); }
+  .dot { color: var(--color-gold); }
+</style>

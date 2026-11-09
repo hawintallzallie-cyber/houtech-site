@@ -1,0 +1,35 @@
+---
+import Base from '../../layouts/Base.astro';
+/*
+  DNS project (CS09, not written yet in the vault). Linked from ".home.arpa" in the iDRAC address bar.
+  DRAFT: facts from Homelab As-Built + Decisions Log (no IPs, scrub rule). The story is the user's to write.
+*/
+const facts: [string, string][] = [
+  ['Name suffix', 'home.arpa: the name RFC 8375 reserves for home networks, so it can never clash with a real domain'],
+  ['Server', 'Technitium DNS Server, in its own container on the NUC (chosen 11-02 over Pi-hole: a full authoritative + recursive server, so it teaches real DNS)'],
+  ['Zones', 'primary home.arpa for every box in the lab, plus a reverse zone so IPs resolve back to names (PTR records)'],
+  ['Clients', 'handed out by DHCP since 11-03, with network-wide blocklists'],
+  ['Remote', 'split DNS over Tailscale (11-05): away from home, only *.home.arpa lookups go home'],
+  ['Guard rail', 'the IOT VLAN may ask for DNS on port 53, and nothing else on that server'],
+];
+---
+<Base title="HouTech: DNS (home.arpa)">
+  <main class="wrap page">
+    <h1 data-split>.home.arpa</h1>
+    <p class="placeholder" data-reveal>[placeholder: why you built your own DNS, in your words]</p>
+    <dl data-reveal>
+      {facts.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}
+    </dl>
+    <p data-reveal><a href="/">Back to the lab</a></p>
+  </main>
+</Base>
+
+<style>
+  .page { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; gap: var(--space-4); padding-block: var(--space-6); }
+  h1 { font-size: var(--text-hero); }
+  a { color: inherit; }
+  dl { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr; gap: var(--space-3) var(--space-5); margin: 0; max-width: 60rem; }
+  dt { color: var(--color-muted); }
+  dd { margin: 0; color: var(--color-text); }
+  @media (max-width: 640px) { dl { grid-template-columns: 1fr; } dd { margin-bottom: var(--space-2); } }
+</style>
