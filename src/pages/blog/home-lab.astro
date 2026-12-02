@@ -1,4 +1,28 @@
 ---
+/*
+  Linked from the interactive rack ("Home Lab details"), so this page stays
+  even though it is not a tab - the Library's own navigation routes through
+  Case Studies and Documentation instead.
+*/
 import Library from '../../layouts/Library.astro';
+import EntryCard from '../../components/EntryCard.astro';
+import { caseStudies } from '../../data/library';
+
+const rackRelated = caseStudies.filter((c) =>
+  ['smart-cooling', 'rack-intake-panel', 'router-nuc-mount', 'proxmox-cluster', 'warden'].includes(c.slug),
+);
 ---
-<Library title="HouTech: Home Lab" />
+<Library title="HouTech: Home Lab" wide>
+  <header class="head">
+    <h1 data-split>Home Lab</h1>
+    <p class="lead placeholder" data-rise>[placeholder: a paragraph on what the rack is and why it exists]</p>
+  </header>
+  <div class="grid">{rackRelated.map((e) => <EntryCard entry={e} />)}</div>
+</Library>
+
+<style>
+  .head { margin-bottom: var(--space-6); max-width: 36rem; }
+  h1 { font-size: var(--text-xl); margin-bottom: var(--space-3); }
+  .lead { color: var(--color-muted); }
+  .grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+</style>

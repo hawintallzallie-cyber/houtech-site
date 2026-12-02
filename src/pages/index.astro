@@ -1,155 +1,1316 @@
 ---
-import Base from '../layouts/Base.astro';
-import Console from '../components/Console.astro';
-import PuttyDialog from '../components/PuttyDialog.astro';
-import LabPanel from '../components/LabPanel.astro';
-import Wallpaper from '../components/Wallpaper.astro';
-import Taskbar from '../components/Taskbar.astro';
-import { consoles } from '../data/landing';
-import '../styles/idrac.css';
-import '../styles/projects.css';
-import '../styles/exam.css';
-import '../styles/proxmox.css';
 /*
-  Landing = a virtual-lab screen (layout from design-refs/2026-11-08_ref-lab-*):
-    left  = VM viewer: black toolbar (lightning / display menus, pinned VM name, signal) over a
-            remote desktop that is slightly wider than the viewer, so it scrolls like the real thing
-    right = lab instructions panel
-  Inside the "VM": original Windows 10 style desktop, four consoles, the HouTech Configuration
-  (PuTTY-style) dialog and the taskbar. Saved Sessions = visitor types; Open connects.
+  Front door. Laid out from the user's 2026-11-19 sketch:
+  about/contact, a photo gallery, certifications, then homelab, documentation
+  and diagrams. Surface technique from the iCloud reference
+  (design-refs/2026-11-19_ref-icloud-bento.png) by way of the Meridian Library's
+  "Obsidian Glass" style - depth from backdrop-blur and 1px hairlines, never
+  drop shadows. Palette stays HouTech's own.
+
+  One deviation from the sketch, called out rather than hidden: Certifications
+  is top-right and Homelab is the large card on the second row. In the sketch
+  Homelab was a small square in the right rail, which made the most substantial
+  body of work on the site the smallest thing on the page.
+
+  Cards whose content the user has not supplied render a visible placeholder.
+  Nothing here is invented.
 */
-const VM_NAME = 'Desk01';
+import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+import Icon from '../components/Icon.astro';
+import { GlassNavbar } from 'astro-component-kit/navigation';
+import { about, certs, contacts } from '../data/home';
+import { panels, doors, LOGOS_READY, LOGO_CELLS } from '../data/panels';
+
+const tiles = doors.map((slug) => panels.find((x) => x.slug === slug)!);
+
+/*
+  The bar is almost empty on purpose: the board below IS the navigation. Five
+  links up here with six boxes under them was the same list printed twice,
+  which is the redundancy this restructure exists to remove. What is left is
+  the one page the board does not contain.
+*/
+const nav = [{ href: '/lab', label: 'Interactive Portfolio' }];
 ---
-<Base title="HouTech">
-  <div class="lab-ui">
-    <section class="viewer" aria-label={`Virtual machine ${VM_NAME}`}>
-      <div class="vbar">
-        <div class="vbar-l">
-          <div class="vmenu">
-            <button type="button" class="vbtn" data-vmenu="keys" aria-haspopup="menu" aria-expanded="false" aria-label="Send keys" title="Send keys">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 1L3 9h4.5L6 15l7-8.5H8.5z" /></svg>
-            </button>
-            <ul class="menu" role="menu" hidden data-menu="keys">
-              <li><button type="button" role="menuitem" data-act="cad">Ctrl+Alt+Delete</button></li>
-              <li><button type="button" role="menuitem" data-act="start">Start key</button></li>
-              <li><button type="button" role="menuitem" data-act="esc">Escape</button></li>
-            </ul>
-          </div>
-          <div class="vmenu">
-            <button type="button" class="vbtn" data-vmenu="display" aria-haspopup="menu" aria-expanded="false" aria-label="Display" title="Display">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="13" height="9" /><path d="M5.5 14h5M8 11v3" /></svg>
-            </button>
-            <ul class="menu" role="menu" hidden data-menu="display">
-              <li><button type="button" role="menuitem" data-act="full">Full Screen</button></li>
-              <li><button type="button" role="menuitem" data-act="fit" aria-checked="false">Fit to Window</button></li>
-              <li><button type="button" role="menuitem" data-act="refresh">Refresh Display</button></li>
-            </ul>
-          </div>
-        </div>
-        <div class="vbar-c">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5h4M7 1.5v4.5L4.5 9h7L9 6V1.5M8 9v5.5" /></svg>
-          <span>{VM_NAME}</span>
-        </div>
-        <div class="vbar-r" title="Connection quality: excellent">
-          <svg viewBox="0 0 16 12" aria-hidden="true"><path d="M2 11v-2M6 11V7M10 11V4M14 11V1" /></svg>
+
+<Base title="HouTech" description="Homelab, network and fabrication work by HouTech.">
+
+  <!--
+    Backdrop. Two elements, because they do opposite jobs: .skyline paints the
+    photograph and the veil that keeps text legible over it, and .skyline-blur
+    is a masked backdrop-filter that blurs ONLY the edges of the frame. The
+    middle of the city stays sharp.
+  -->
+  <div class="skyline" aria-hidden="true">
+    <div class="skyline-blur"></div>
+  </div>
+
+  <!--
+    The refraction the navbar's glass layer bends light through. Low-frequency
+    fractal noise displaced hard: at this base frequency the warp is a slow
+    swell across the whole bar rather than visible texture, which is what makes
+    it read as thick glass instead of frosted plastic.
+  -->
+  <svg class="glass-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="glass-bend" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox">
+        <feTurbulence type="fractalNoise" baseFrequency="0.003 0.007" numOctaves="1" result="turbulence" />
+        <feDisplacementMap in="SourceGraphic" in2="turbulence" scale="140" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
+  <GlassNavbar brandHref="/" className="ht-nav">
+    <Wordmark slot="brand" still />
+    <Fragment slot="links">
+      {nav.map((n) => (
+        <a href={n.href}>{n.label}<span class="go" aria-hidden="true">&rarr;</span></a>
+      ))}
+    </Fragment>
+    <!--
+      No actions slot. A gold pill is the loudest thing a page can own, and
+      spending it on a bar duplicate of the button already sitting in the
+      about card bought nothing - two identical calls to action in one
+      viewport make neither of them feel like the one that matters.
+    -->
+  </GlassNavbar>
+
+  <main class="board">
+
+    <!-- ABOUT -->
+    <section class="about">
+      <!--
+        The portrait renders only when there is a photograph. A generic
+        person glyph is filler, and at this type size it was also what
+        pushed the name onto two lines.
+      -->
+      <div class="who">
+        {about.photo && (
+          <span class="portrait" aria-hidden="true"><img src={about.photo} alt="" /></span>
+        )}
+        <div>
+          <h1>{about.name ? about.name : <span class="placeholder">[placeholder: your name]</span>}</h1>
+          {about.location
+            ? <p class="sub">{about.location}</p>
+            : <p class="sub placeholder">[placeholder: where you are]</p>}
         </div>
       </div>
 
-      <div class="vscreen" data-vscreen>
-        <div class="vm" data-vm-screen>
-          <Wallpaper />
-          <main class="desk">
-            {consoles.map((c) => <Console {...c} />)}
-            <div class="center"><PuttyDialog /></div>
-          </main>
-          <Taskbar />
-        </div>
-      </div>
+      <p class="placeholder">[placeholder: a few lines about you, in your words]</p>
+
+      {about.availability
+        ? <p class="open">{about.availability}</p>
+        : <p class="open placeholder">[placeholder: open to&hellip;]</p>}
+
+      <!--
+        Contact, as a quiet list. A single gold button read as a product page's
+        call to action; nobody is buying anything here. One row per channel,
+        icon then value, so a reader scans for the one they already use.
+
+        Mail and phone are Material Symbols; LinkedIn and Facebook cannot be,
+        because Material has no brand logos. See components/Icon.astro.
+      -->
+      <ul class="contact">
+        {contacts.map((c) => {
+          const text = c.value ?? c.label;
+          const icon = c.kind === 'email' ? 'mail'
+                     : c.kind === 'phone' ? 'call'
+                     : c.kind;
+          const inner = (
+            <>
+              <Icon name={icon} class="ico" />
+              <span>{text}</span>
+            </>
+          );
+          return (
+            <li>
+              {c.href
+                ? <a href={c.href}>{inner}</a>
+                : <span class="placeholder">{inner}</span>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
 
-    <LabPanel />
-  </div>
-  <div class="connect" id="connect" hidden aria-live="polite"><pre id="connect-text"></pre></div>
-  <nav class="gate" id="gate" aria-label="Choose how to view this portfolio">
-    <a href="/" data-enter>Interactive portfolio</a>
-    <a href="/blog">Blog portfolio</a>
-  </nav>
-  <script is:inline>try { if (sessionStorage.getItem('houtech-entered')) document.getElementById('gate').remove(); } catch (e) {}</script>
+    <!--
+      The doors. Order is deliberate: the cyber range first, because it is the
+      thing most likely to be named on a resume, and someone who arrived
+      looking for it should not have to read past anything else to find it.
+    -->
+    {tiles.map((t) => (
+      <a class:list={['card', 'door', t.slug, { 'has-slides': !!t.slides?.length }]}
+         href={`/${t.slug}`} style={`view-transition-name: door-${t.slug}`}>
+        <div class="door-text">
+          <header>
+            <h2>{t.title} <Icon name="arrow_forward" class="arrow" /></h2>
+          </header>
+          {t.tagline
+            ? <p class="line">{t.tagline}</p>
+            : <p class="line placeholder">[placeholder: one line &mdash; what a visitor gets if they open this]</p>}
+          {t.facts && (
+            <ul class="facts" style={`--cells:${LOGO_CELLS}`}>
+              {t.facts.map((f) => (
+                <li>
+                  {LOGOS_READY && f.icon !== undefined && (
+                    <span class="ico" style={`--i:${f.icon}`} aria-hidden="true"></span>
+                  )}
+                  {f.label}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/*
+          The photographs. Every slide is in the DOM from the start and stacked
+          on top of the others; only opacity changes, so a fade costs the
+          compositor nothing and never reflows the card around it.
+
+          The first is marked `on` server-side, so the card is correct before
+          any JavaScript runs and stays correct if none ever does.
+        */}
+        {t.slides && t.slides.length > 0 && (
+          <div class="slides" data-slides>
+            {t.slides.map((s, i) => (
+              <img src={s.src} alt={s.alt} class:list={{ on: i === 0 }}
+                   loading={i === 0 ? 'eager' : 'lazy'} decoding="async" draggable="false" />
+            ))}
+          </div>
+        )}
+      </a>
+    ))}
+
+    <!-- CERTIFICATIONS -->
+    <section class="certs">
+      <header>
+        <h2>Certifications</h2>
+      </header>
+      {certs.length > 0 ? (
+        <ul class="certlist">
+          {certs.map((c) => (
+            <li class:list={['cert', c.status]}>
+              {c.badge && <img class="badge" src={c.badge} alt="" width="76" height="76" loading="lazy" decoding="async" />}
+              <span class="cert-main">
+                <span class="t">{c.name}</span>
+                <span class="k">
+                  {c.status === 'scheduled'
+                    ? `booked · ${c.sitting}`
+                    : (c.year ? `passed ${c.year}` : 'passed')}
+                </span>
+              </span>
+              {c.status === 'held' && (c.verifyHref
+                ? <a class="verify" href={c.verifyHref} rel="noopener">verify &rarr;</a>
+                : <span class="verify placeholder">[verify link]</span>)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="placeholder">[placeholder: what you hold, and what is booked]</p>
+      )}
+    </section>
+
+    <!--
+      Anonymous feedback. Quiet on purpose - it is a signal, not an ask, and a
+      loud invitation to criticise reads as fishing rather than as confidence.
+      The glow is the wordmark's violet, which is the only place that colour
+      appears outside the logo, so the eye finds it without being shouted at.
+    -->
+    <button class="feedback" type="button" data-leaving>
+      Leave anonymous feedback <Icon name="arrow_forward" class="arrow" />
+    </button>
+
+  </main>
+
+  <!--
+    Leaving notice. An anonymous form lives on someone else's domain, and
+    sending a visitor there without saying so is the sort of small dishonesty
+    that costs more trust than the feature earns. It names the destination
+    before anything navigates.
+  -->
+  <dialog class="leaving" id="leaving">
+    <h2>You are leaving houtech.com</h2>
+    <p class="dest">
+      <span class="placeholder">[placeholder: form host and URL]</span>
+    </p>
+    <p class="note">[placeholder: one line &mdash; what is and is not collected]</p>
+    <div class="row">
+      <button type="button" value="cancel" data-close>Stay here</button>
+      <a class="go-on inert" href="#" aria-disabled="true">Continue</a>
+    </div>
+  </dialog>
+
+  <script>
+    /*
+      Plain dialog, no framework. `astro:page-load` rather than DOMContentLoaded
+      because the view transitions router swaps the document without firing it.
+    */
+    function wireLeaving() {
+      const dlg = document.getElementById('leaving');
+      if (!(dlg instanceof HTMLDialogElement)) return;
+      document.querySelectorAll('[data-leaving]').forEach((el) => {
+        el.addEventListener('click', () => dlg.showModal());
+      });
+      dlg.querySelectorAll('[data-close]').forEach((el) => {
+        el.addEventListener('click', () => dlg.close());
+      });
+      // Clicking the backdrop closes it: the dialog element itself is the
+      // backdrop, so a click whose target IS the dialog landed outside the box.
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    }
+    document.addEventListener('astro:page-load', wireLeaving);
+
+    /*
+      The cross-fade.
+
+      Deliberately dumb: no library, no preloading dance, no index stored
+      anywhere but the DOM. Every slide is already in the card, so advancing is
+      moving one class, and the CSS owns the timing of the fade itself.
+
+      Three things it does take care of:
+
+      - it clears its own interval on `astro:before-swap`, or navigating away
+        and back would leave a second timer running against a detached card;
+      - it pauses while the tab is hidden, because a fade nobody is watching
+        is wasted work and a backlog of fired timers on return;
+      - it does not run at all under prefers-reduced-motion. An auto-advancing
+        image is motion whether or not the transition is animated, so the
+        honest response is to leave the first photograph up.
+    */
+    /*
+      One timer per deck. There is more than one card with photographs now,
+      and the old querySelector wired only whichever came first in the DOM -
+      a second deck would have sat frozen with no symptom to notice.
+    */
+    let slideTimers: ReturnType<typeof setInterval>[] = [];
+
+    const stopSlides = () => {
+      slideTimers.forEach(clearInterval);
+      slideTimers = [];
+    };
+
+    function wireSlides() {
+      stopSlides();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      const EVERY = 4500;
+      document.querySelectorAll('[data-slides]').forEach((deck) => {
+        const shots = Array.from(deck.querySelectorAll('img'));
+        /* A single photograph is a photograph, not a slideshow. */
+        if (shots.length < 2) return;
+
+        const advance = () => {
+          if (document.hidden) return;
+          const current = shots.findIndex((s) => s.classList.contains('on'));
+          const next = (current + 1) % shots.length;
+          shots[current]?.classList.remove('on');
+          shots[next].classList.add('on');
+        };
+        slideTimers.push(window.setInterval(advance, EVERY));
+      });
+    }
+
+    document.addEventListener('astro:page-load', wireSlides);
+    document.addEventListener('astro:before-swap', stopSlides);
+  </script>
 </Base>
 
 <style>
-  .lab-ui { height: 100svh; display: flex; background: #000; }
+  /*
+    The kit's GlassNavbar ships a fairly solid bar: rgba(10,10,20,.75) over a
+    20px blur, plus its own indigo brand gradient. That is frosted glass, and
+    what was asked for is Apple's - which is barely there. The difference is
+    where the effect comes from: Apple leans on saturation and blur radius with
+    almost no fill, so the bar reads as the page seen through glass rather than
+    as a panel sitting on top of it.
 
-  /* ---- VM viewer ---- */
-  .viewer { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #000; }
-  .vbar { flex: none; height: 26px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: #000; color: #fff; font: 12px 'Segoe UI', system-ui, sans-serif; user-select: none; position: relative; z-index: 9; }
-  .vbar svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; }
-  .vbar-l { display: flex; height: 100%; }
-  .vbtn { all: unset; width: 34px; height: 26px; display: grid; place-items: center; cursor: pointer; }
-  .vbtn:hover, .vbtn[aria-expanded=true] { background: #333; }
-  .vbtn:focus-visible { outline: 1px solid #fff; outline-offset: -2px; }
-  .vbtn[data-vmenu=keys] svg { fill: currentColor; stroke: none; }
-  .vmenu { position: relative; }
-  .menu { position: absolute; top: 26px; left: 0; min-width: 170px; margin: 0; padding: 4px 0; list-style: none; background: #fff; color: #111; box-shadow: 0 6px 20px #0008; }
-  .menu button { all: unset; box-sizing: border-box; width: 100%; padding: 7px 14px; font: 14px 'Segoe UI', system-ui, sans-serif; cursor: pointer; }
-  .menu button:hover, .menu button:focus-visible { background: #e5f1fb; }
-  .menu button[aria-checked=true]::after { content: ' ✓'; }
-  .vbar-c { display: flex; align-items: center; gap: 8px; }
-  .vbar-c svg { width: 13px; height: 13px; }
-  .vbar-r { justify-self: end; padding-right: 10px; display: grid; place-items: center; }
-  .vbar-r svg { stroke-width: 2; }
+    These overrides are :global because the kit scopes its own styles; a plain
+    scoped rule here would never reach .glass-nav.
+  */
+  /*
+    The bar floats as a capsule rather than spanning the viewport. So the kit's
+    <header> keeps only its sticky positioning - all the glass moves onto the
+    inner row, which is the thing with a shape.
+  */
+  /*
+    Doubled class on purpose. The kit styles the bar as `.glass-nav` - one
+    class, same weight as `.ht-nav` - so a single-class override ties and loses
+    on source order, and its dark banner paints straight through. Matching both
+    classes wins the cascade without resorting to !important.
+  */
+  :global(.glass-nav.ht-nav) {
+    background: none;
+    border-bottom: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding-block: var(--space-3);   /* sits lower than the viewport edge */
+    pointer-events: none;            /* the gap either side is not a target */
+  }
+  /*
+    Liquid glass, after ui-layouts' component, rebuilt as pseudo-elements
+    because this bar comes from the kit and has no slots to stack divs into.
+    Three layers, which is what separates it from ordinary frosted glass:
 
-  /* the remote screen: a bit wider than the viewer, so it scrolls like the lab's VM pane */
-  .vscreen { flex: 1; min-height: 0; overflow-x: auto; overflow-y: scroll; background: #000; }
-  .vm { position: relative; width: calc(100% + 32px); min-width: 1100px; height: 100%; min-height: 640px; overflow: hidden; }
-  .vscreen.fit .vm { width: 100%; min-width: 0; }
+      bend  (::before) - the backdrop, blurred AND refracted through the
+                         turbulence filter, so what is behind the bar swells
+                         rather than merely smearing
+      face  (the element) - the outward glow and the lift
+      edge  (::after)  - inset white highlights on BOTH diagonals at once,
+                         which is the trick: light caught on a top-left bevel
+                         and a bottom-right one reads as a thick, rounded
+                         piece of glass rather than a flat pane
 
-  .desk {
-    --taskbar: 40px;
+    `isolation: isolate` keeps the z-index -1 bend layer inside the bar
+    instead of letting it drop behind the page.
+  */
+  :global(.ht-nav .glass-nav__inner) {
+    position: relative;
+    isolation: isolate;
+    pointer-events: auto;
+    max-width: 74rem;
+    height: 70px;
+    padding-inline: var(--space-4) var(--space-3);
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+    background: rgba(10, 10, 14, 0.34);
+    /* face: lift, plus a faint outward bloom so the edge catches the city */
+    box-shadow:
+      0 4px 4px rgba(0, 0, 0, 0.15),
+      0 14px 44px rgba(0, 0, 0, 0.45),
+      0 0 24px rgba(255, 255, 255, 0.10);
+  }
+  :global(.ht-nav .glass-nav__inner)::before {
+    content: '';
+    position: absolute; inset: 0; z-index: -1;
+    border-radius: inherit;
+    backdrop-filter: blur(26px) saturate(190%);
+    -webkit-backdrop-filter: blur(26px) saturate(190%);
+    filter: url(#glass-bend);
+  }
+  :global(.ht-nav .glass-nav__inner)::after {
+    content: '';
+    position: absolute; inset: 0; z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      inset 2px 2px 2px 0 rgba(255, 255, 255, 0.30),
+      inset -2px -2px 2px 0 rgba(255, 255, 255, 0.30);
+  }
+  /* The bar's own children have to clear the edge layer. */
+  :global(.ht-nav .glass-nav__brand),
+  :global(.ht-nav .glass-nav__links),
+  :global(.ht-nav .glass-nav__actions) { position: relative; z-index: 2; }
+
+  /* No refraction for anyone who asked for less motion or has no filter support. */
+  @supports not (backdrop-filter: blur(1px)) {
+    :global(.ht-nav .glass-nav__inner) { background: rgba(10, 10, 14, 0.82); }
+  }
+  /* Its brand slot has a gradient fill of its own; the Wordmark brings its own. */
+  :global(.ht-nav .glass-nav__brand) {
+    background: none;
+    -webkit-text-fill-color: initial;
+    font-size: 1.6rem;
+  }
+  :global(.ht-nav .glass-nav__links) { display: flex; gap: var(--space-4); }
+  :global(.ht-nav .glass-nav__links a) {
+    color: var(--color-muted); text-decoration: none; font-size: 0.95rem;
+    white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 0.35em;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  /*
+    The arrow is laid out at rest and only revealed, rather than inserted on
+    hover - inserting it would reflow the bar under the cursor, which reads
+    as the page flinching away from the pointer.
+  */
+  :global(.ht-nav .glass-nav__links a .go) {
+    color: var(--color-gold);
+    opacity: 0; transform: translateX(-0.25em);
+    transition: opacity var(--dur-fast) var(--ease-out),
+                transform var(--dur-fast) var(--ease-out);
+  }
+  :global(.ht-nav .glass-nav__links a:hover .go),
+  :global(.ht-nav .glass-nav__links a:focus-visible .go) {
+    opacity: 1; transform: none;
+  }
+  :global(.ht-nav .glass-nav__links a:hover),
+  :global(.ht-nav .glass-nav__links a:focus-visible) { color: var(--color-text); }
+
+  /*
+    The kit's primary is dark goldenrod (184,134,11) - close to the brand gold
+    but muddier, and it reads olive next to it. Retint to --color-gold and keep
+    the dark label, which is the one thing that variant gets right on a gold fill.
+  */
+  :global(.glass-btn) { --btn-glow: var(--color-gold-soft); }
+  :global(.glass-btn--primary) {
+    --btn-bg: linear-gradient(135deg,
+      color-mix(in srgb, var(--color-gold) 86%, #000),
+      var(--color-gold));
+    --btn-text: var(--color-bg);
+    --btn-glow: color-mix(in srgb, var(--color-gold) 38%, transparent);
+  }
+  :global(.glass-btn--secondary) { --btn-text: var(--color-text); }
+  :global(.glass-btn:hover) { --btn-border: var(--color-gold); }
+  /* Capsule bar, capsule button - a 6px radius inside a 999px shape looks broken. */
+  :global(.ht-nav .glass-btn) { border-radius: 999px; padding-inline: 1.15rem; font-weight: 700; }
+
+  /* Narrow screens: the five links scroll sideways instead of wrapping the bar. */
+  @media (max-width: 56rem) {
+    :global(.ht-nav .glass-nav__links) {
+      overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    :global(.ht-nav .glass-nav__links::-webkit-scrollbar) { display: none; }
+  }
+
+  /*
+    Phone: the bar was fitting a wordmark, five links and a gold button into
+    375px, so the links rendered as "s" and "Diagra". The button goes - the
+    about card carries the same call to action two inches below it, and a
+    duplicated control is the cheapest thing on the bar to lose. What is left
+    is orientation, which is what the bar is for.
+  */
+  @media (max-width: 38rem) {
+    :global(.ht-nav .glass-nav__actions) { display: none; }
+    :global(.ht-nav .glass-nav__inner) {
+      height: 58px;
+      padding-inline: var(--space-3);
+      gap: var(--space-3);
+    }
+    :global(.ht-nav .glass-nav__brand) { font-size: 0.95rem; flex: none; }
+    :global(.ht-nav .glass-nav__links) { gap: var(--space-3); }
+    :global(.ht-nav .glass-nav__links a) { font-size: 0.875rem; }
+  }
+
+  /*
+    The board used to be 76rem of content centred in whatever space was left
+    over, which on a 1920 screen is a small symmetrical island floating in
+    the middle of a photograph. Three things fix that, and they only work
+    together:
+
+      1. It runs to the gutters. 112rem is a ceiling for ultrawide, not a
+         measure - on any normal screen this is edge to edge.
+      2. It is top-aligned, not vertically centred. Centring is what makes a
+         layout read as a card sitting ON a page rather than as the page.
+      3. One whole grid column is left empty between the halves. Widening
+         the column GAP instead would have been the obvious move and is
+         wrong: a gap applies between all twelve tracks, so a 64px gap spent
+         704px of a 1824px screen on nothing. An empty track costs one
+         column and puts all of it in the one place it is wanted.
+  */
+  .board {
     position: relative; z-index: 1;
-    height: calc(100% - var(--taskbar)); padding: 24px; display: grid; gap: 22px;
-    grid-template-columns: 1fr 1fr 1.05fr;
-    grid-template-rows: 0.75fr 1.4fr 1fr;
-    grid-template-areas: 'a a d' 'b p d' 'b c d';
+    min-height: calc(100svh - 70px - (var(--space-3) * 2));
+    display: grid;
+    /*
+      The two rows are pushed apart rather than stacked at the top. Not the
+      same as centring: centred content is a block floating in the middle,
+      whereas this anchors one row to the top of the frame and one to the
+      bottom and leaves the photograph between them. The gap only opens when
+      there is slack, so a short window just packs normally.
+    */
+    align-content: space-between;
+    gap: var(--space-3);
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    width: min(100%, 112rem);
+    margin-inline: auto;
+    padding: clamp(var(--space-3), 3vh, var(--space-5)) var(--gutter) var(--space-6);
   }
-  .center { grid-area: p; display: grid; place-items: center; z-index: 2; pointer-events: none; min-height: 0; }
-  .center > :global(*) { pointer-events: auto; }
-  .connect { position: fixed; inset: 0; z-index: 20; background: #000; color: #ccc; padding: 24px; font: 15px/1.5 'Cascadia Mono', Consolas, var(--font-mono); }
-  .connect pre { margin: 0; white-space: pre-wrap; }
 
-  /* first screen: the live desk, blurred, split into two choices */
-  .gate { position: fixed; inset: 0; z-index: 100; display: flex; background: #000a; backdrop-filter: blur(16px); transition: opacity .4s; }
-  .gate.gone { opacity: 0; pointer-events: none; }
-  .gate a { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; color: #fff; text-decoration: none; font-size: clamp(1.75rem, 3.2vw, 3rem); font-weight: 800; font-variation-settings: 'wdth' 125; transition: flex-grow var(--dur-base) var(--ease-out), opacity var(--dur-fast), background-color var(--dur-fast); }
-  .gate a + a { border-left: 1px solid #fff3; }
-  .gate a:hover, .gate a:focus-visible { flex-grow: 1.2; background: #ffffff14; }
-  .gate:hover a:not(:hover) { opacity: .55; }
-  .gate a:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
-  @media (max-width: 640px) { .gate { flex-direction: column; } .gate a + a { border-left: 0; border-top: 1px solid #fff3; } }
+  /* ---- placement ----
+     Left is the person, right is the work, and nothing crosses the gap.
+     The two columns do not end level with each other on purpose: equal
+     heights either side of a centre line is the look being broken here. */
+  .about          { grid-column: 1 / 5;  grid-row: 1; align-self: start; }
+  .certs          { grid-column: 1 / 5;  grid-row: 2; align-self: start; }
+  /* column 5 is deliberately empty - that is the gutter between who and what */
+  .ai-cyber-range { grid-column: 6 / 13; grid-row: 1; align-self: start; }
+  .home-lab       { grid-column: 6 / 10; grid-row: 2; align-self: start; }
+  .documentation  { grid-column: 10 / 13; grid-row: 2; align-self: start; }
 
-  @media (max-width: 960px) {
-    .lab-ui { height: auto; flex-direction: column-reverse; }
-    .vscreen { overflow: visible; }
-    .vm { width: 100%; min-width: 0; height: auto; min-height: 0; }
-    .desk { height: auto; padding-bottom: calc(14px + var(--taskbar)); grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: 'p' 'd' 'a' 'b' 'c'; }
-    .center { padding-block: 24px; }
-    .desk :global(.console) { height: 260px; }
+  :global(body:has(.board)) { background: var(--color-bg); }
+
+  .glass-defs { position: absolute; width: 0; height: 0; pointer-events: none; }
+
+  /*
+    The city. Fixed, so the board floats over a still frame rather than a
+    parallax trick, and z-index 0 rather than -1 - at -1 it would paint behind
+    the body background and vanish.
+  */
+  .skyline {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
   }
+
+  /*
+    The photograph, on its own layer so it can carry a filter.
+
+    A lit skyline at 2400px is thousands of individual windows, and at this
+    scale every one of them competes with the text. Softened globally rather
+    than darkened further: darkening kills the city, a small blur keeps the
+    shape and loses the detail.
+
+    The filter lives here and not on .skyline because .skyline-blur is a
+    descendant, and a filtered ancestor changes how a child's backdrop-filter
+    resolves. Keeping them on separate layers keeps both predictable.
+
+    inset: -6px rather than a scale. Blurring a background samples past its own
+    edge and leaves a pale rim; bleeding the layer six pixels outside the
+    viewport puts that rim offscreen without visibly re-cropping the city.
+
+    2400px wide, mozjpeg q76: 654KB, down from the 3.5MB original. A webp
+    of the same image came out 622KB - 5% - which does not pay for a
+    two-source image-set, so this stays one file.
+  */
+  .skyline::before {
+    content: ''; position: absolute; inset: -6px;
+    /*
+      The heaviest thing on the site, so it is negotiated rather than fixed.
+
+      AVIF first: this photograph is a night cityscape, which is the worst
+      case for JPEG (noise everywhere, no flat areas) and the best case for
+      AVIF. 640 KB becomes 187 KB with no visible difference, checked against
+      the original on screen - the veil and the edge blur above it hide far
+      more than the codec does. WebP is the fallback, and the bare url() on
+      the line below it is the fallback's fallback for anything that does not
+      understand image-set at all.
+    */
+    background: url('/img/skyline.webp') center / cover no-repeat;
+    background-image: image-set(
+      url('/img/skyline.avif') type('image/avif'),
+      url('/img/skyline.webp') type('image/webp'));
+    filter: blur(3px) saturate(0.92);
+  }
+
+  /*
+    The veil. A photograph of a lit city at night is mostly small bright points,
+    which is the worst possible surface for 14px body text. Darkened hard and
+    unevenly - heaviest at the top where the nav sits and at the bottom edge -
+    with the old gold and blue lights kept on top so the palette still reads as
+    HouTech's rather than as whatever colour temperature the camera chose.
+  */
+  .skyline::after {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(44rem 26rem at 10% 0%, color-mix(in srgb, var(--color-gold) 13%, transparent), transparent 68%),
+      radial-gradient(40rem 30rem at 94% 92%, #3a4a6a33, transparent 70%),
+      /*
+        A left-weighted wash on top of the vertical one. The name and the
+        bio sit directly on the photograph now with no card behind them, and
+        the brightest part of this frame is the left third - so the darkening
+        has to follow the text, not just the height.
+      */
+      linear-gradient(100deg,
+        color-mix(in srgb, var(--color-bg) 62%, transparent) 0%,
+        color-mix(in srgb, var(--color-bg) 30%, transparent) 38%,
+        transparent 62%),
+      linear-gradient(180deg,
+        color-mix(in srgb, var(--color-bg) 58%, transparent) 0%,
+        color-mix(in srgb, var(--color-bg) 68%, transparent) 26%,
+        color-mix(in srgb, var(--color-bg) 74%, transparent) 62%,
+        color-mix(in srgb, var(--color-bg) 90%, transparent) 100%);
+  }
+
+  /*
+    Edge blur, after ui-layouts' blur-vignette. The whole overlay is a
+    backdrop-filter, and the mask decides where it is allowed to show: opaque
+    in a band around the frame, transparent through the middle. Six mask
+    layers - two linear bands for the sides, four radial corners so the
+    corners do not read as a rounded rectangle of blur.
+  */
+  .skyline-blur {
+    position: absolute; inset: 0;
+    --radius: 0px;
+    --inset: 0px;
+    --transition-length: 300px;
+    --blur: 34px;
+    backdrop-filter: blur(var(--blur));
+    -webkit-backdrop-filter: blur(var(--blur));
+
+    --r: max(var(--transition-length), calc(var(--radius) - var(--inset)));
+    --corner-size: calc(var(--r) + var(--inset)) calc(var(--r) + var(--inset));
+    --corner-gradient: transparent 0px, transparent calc(var(--r) - var(--transition-length)), black var(--r);
+    --fill-gradient: black, black var(--inset),
+      transparent calc(var(--inset) + var(--transition-length)),
+      transparent calc(100% - var(--transition-length) - var(--inset)),
+      black calc(100% - var(--inset));
+    --fill-narrow-size: calc(100% - (var(--inset) + var(--r)) * 2);
+    --fill-farther-position: calc(var(--inset) + var(--r));
+
+    -webkit-mask-image:
+      linear-gradient(to right, var(--fill-gradient)),
+      linear-gradient(to bottom, var(--fill-gradient)),
+      radial-gradient(at bottom right, var(--corner-gradient)),
+      radial-gradient(at bottom left, var(--corner-gradient)),
+      radial-gradient(at top left, var(--corner-gradient)),
+      radial-gradient(at top right, var(--corner-gradient));
+    mask-image:
+      linear-gradient(to right, var(--fill-gradient)),
+      linear-gradient(to bottom, var(--fill-gradient)),
+      radial-gradient(at bottom right, var(--corner-gradient)),
+      radial-gradient(at bottom left, var(--corner-gradient)),
+      radial-gradient(at top left, var(--corner-gradient)),
+      radial-gradient(at top right, var(--corner-gradient));
+    -webkit-mask-size: 100% var(--fill-narrow-size), var(--fill-narrow-size) 100%,
+      var(--corner-size), var(--corner-size), var(--corner-size), var(--corner-size);
+    mask-size: 100% var(--fill-narrow-size), var(--fill-narrow-size) 100%,
+      var(--corner-size), var(--corner-size), var(--corner-size), var(--corner-size);
+    -webkit-mask-position: 0 var(--fill-farther-position), var(--fill-farther-position) 0, 0 0, 100% 0, 100% 100%, 0 100%;
+    mask-position: 0 var(--fill-farther-position), var(--fill-farther-position) 0, 0 0, 100% 0, 100% 100%, 0 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+
+  /*
+    The same glass as the bar, over black.
+
+    At 60% surface the cards were a tinted window: the city came through them
+    and competed with 14px text for the same pixels. The fill is now a near
+    opaque black, so the photograph stops at the card edge and the blur reads
+    as depth behind glass rather than as a picture you are trying to read
+    through.
+
+    Two of the bar's three layers carry over - the dark face and the inset
+    edge highlight. The third, the turbulence refraction, deliberately does
+    not: six displacement filters repainting on scroll costs far more than it
+    shows at this size, and the warp only reads on a shape as narrow as the
+    bar. The bevel is what makes it look like glass; the warp is what makes it
+    look like thick glass, and these are not thick.
+  */
+  .card {
+    position: relative;
+    isolation: isolate;
+    border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
+    border-radius: var(--radius-lg);
+    /*
+      Glass, not a black pill.
+
+      This was rgba(8,8,10,0.88) - 88% opaque, which meant the backdrop-filter
+      beneath it was doing almost nothing and the card read as a flat shape
+      sitting ON the photograph rather than a pane set INTO it.
+
+      Legibility now comes from the backdrop-filter rather than from opacity:
+      brightness(0.55) darkens whatever is behind the glass instead of hiding
+      it, and the heavy blur turns city lights into colour fields. That is the
+      same trick the nav bar uses, which is why the two now belong together.
+
+      Colourless on purpose. A tint was tried and removed: any hue strong
+      enough to read as a colour also reads as a flat panel laid over the
+      photograph. Neutral glass takes its colour from whatever city is behind
+      it, which is what makes it look like a pane rather than a shape.
+    */
+    background:
+      linear-gradient(142deg,
+        rgba(255, 255, 255, 0.07) 0%,
+        rgba(255, 255, 255, 0.03) 42%,
+        transparent 78%),
+      rgba(9, 9, 12, 0.52);
+    backdrop-filter: blur(34px) saturate(150%) brightness(0.52);
+    -webkit-backdrop-filter: blur(34px) saturate(150%) brightness(0.52);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.42);
+    padding: var(--space-4);
+    text-decoration: none;
+    display: grid; align-content: start; gap: var(--space-3);
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out);
+  }
+  /* edge layer: the light caught on both bevels, at about half the bar's
+     strength - a 32px card radius spreads the same highlight over a much
+     shorter run of border, so it reads brighter for the same value. */
+  .card::after {
+    content: '';
+    position: absolute; inset: 0; z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      inset 1px 1px 1px 0 rgba(255, 255, 255, 0.18),
+      inset -1px -1px 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  a.card:hover, a.card:focus-visible {
+    border-color: var(--color-gold);
+    transform: translateY(-2px);
+    /* The same glass, lit slightly harder. Raising opacity here would undo
+       the effect on hover, so the change is in the highlight, not the body. */
+    background:
+      linear-gradient(142deg,
+        rgba(255, 255, 255, 0.12) 0%,
+        rgba(255, 255, 255, 0.05) 42%,
+        transparent 78%),
+      rgba(13, 13, 17, 0.56);
+  }
+
+  /*
+    Safari below 15.4 and anything else without backdrop-filter gets an opaque
+    card. Glass that does not blur is just a translucent rectangle over a
+    photograph, which is unreadable - so the fallback drops the effect rather
+    than half-applying it.
+  */
+  @supports not (backdrop-filter: blur(1px)) {
+    .card { background: #0d0d11; }
+    a.card:hover, a.card:focus-visible { background: #14141a; }
+  }
+  a.card:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }
+
+
+  /* ---- shared bits ---- */
+  header { display: flex; align-items: center; gap: var(--space-3); }
+  /*
+    Three tiers, not six equal voices: the person, then the two bodies of work
+    worth looking at, then the three places to go next. Weight does the work -
+    the small cards keep 'wdth' 110 and the large ones widen to 120, so the
+    difference reads as emphasis rather than as a size jump.
+  */
+  h2 { font-size: 1.0625rem; font-weight: 700; font-variation-settings: 'wdth' 110; }
+  .gallery h2 { font-size: 1.25rem; font-variation-settings: 'wdth' 118; }
+  .sub { font-size: var(--text-sm); color: var(--color-muted); }
+  .glyph svg {
+    width: 22px; height: 22px; display: block;
+    fill: none; stroke: var(--color-gold);
+    stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .card ul { list-style: none; margin: 0; padding: 0; display: grid; }
+  .card li {
+    display: flex; align-items: baseline; gap: var(--space-3);
+    padding-block: 0.3rem; font-size: var(--text-sm);
+    border-top: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+  .card li:first-child { border-top: 0; }
+  .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .k { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .card p { font-size: var(--text-sm); }
+
+  /* ---- about ---- */
+  /*
+    No card. The name is the page, not an item on it - the moment it sits in
+    a bordered box at the same weight as three tiles, the whole thing reads
+    as a dashboard of equal widgets, which is the generic shape being broken.
+    The photograph is its background now.
+  */
+  .about {
+    display: grid; align-content: start; gap: var(--space-4);
+    padding-top: var(--space-2);
+  }
+  .about .portrait { width: 64px; height: 64px; }
+  .about .portrait svg { width: 36px; height: 36px; }
+  .who { display: flex; align-items: center; gap: var(--space-4); }
+  .portrait {
+    width: 56px; height: 56px; flex: none; border-radius: 999px; overflow: hidden;
+    display: grid; place-items: center;
+    background: color-mix(in srgb, var(--color-text) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
+  }
+  .portrait img { width: 100%; height: 100%; object-fit: cover; }
+  .portrait svg { width: 28px; height: 28px; fill: none; stroke: var(--color-muted); stroke-width: 1.5; stroke-linecap: round; }
+  /* Big enough for the chroma offsets to read as an effect rather than as blur. */
+  /* Bigger than anything else on the page by a long way, and free to run
+     wider than its column, because nothing is boxing it any more. */
+  .about h1 {
+    font-size: clamp(2.4rem, 3.6vw, 3.9rem);
+    /*
+      110, not the 120 this was set to under Archivo. Science Gothic runs
+      wider at the same width value, and at 120 the name broke to two lines
+      with "Daly" stranded underneath. 110 keeps it on one line with room to
+      spare at every size in the clamp.
+    */
+    font-variation-settings: 'wdth' 110;
+    line-height: 0.98;
+    letter-spacing: -0.015em;
+  }
+  /* A name-shaped gap, not a heading shouting that it is missing. */
+  .about h1 .placeholder { font-size: var(--text-lg); font-weight: 500; font-variation-settings: 'wdth' 100; }
+  .open { color: var(--color-text); }
+  /*
+    The contact list. Deliberately understated: these are the least surprising
+    thing on the page and should not compete with the name above them or the
+    doors to the right.
+  */
+  .contact {
+    list-style: none; margin: var(--space-3) 0 0; padding: 0;
+    display: grid; gap: var(--space-2); justify-items: start;
+  }
+  .contact a, .contact > li > span {
+    display: inline-flex; align-items: center; gap: 0.8rem;
+    color: var(--color-text-dim);
+    text-decoration: none;
+    font-size: var(--text-base);
+    padding: 0.3rem 0;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  .contact .ico { width: 1.35rem; height: 1.35rem; flex: 0 0 auto; opacity: 0.8; }
+  .contact a:hover, .contact a:focus-visible { color: var(--color-gold); }
+  .contact a:hover .ico, .contact a:focus-visible .ico { opacity: 1; }
+  .contact a:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 4px; border-radius: 4px; }
+
+  .cta { justify-self: start; margin-top: var(--space-1); }
+  /*
+    Not wired yet. Muted enough to read as unavailable, not so muted that the
+    layout stops working - and inert, so it never pretends to go somewhere.
+  */
+  .cta.inert { opacity: .68; pointer-events: none; }
+
+  /* ---- gallery ---- */
+  /* Title over caption, the way the reference stacks "Photos" over its count. */
+  .gallery header { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+  .shots figure { margin: 0; aspect-ratio: 4 / 3; border-radius: calc(var(--radius-lg) / 2); overflow: hidden; }
+  .shots img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /*
+    Three tiles, solid hairline, no dash. Six dashed boxes made the emptiest
+    card the loudest thing on the page - an empty state should hold the shape
+    of what is coming, quietly.
+  */
+  .shots.empty span {
+    aspect-ratio: 4 / 3; border-radius: calc(var(--radius-lg) / 2);
+    background: color-mix(in srgb, var(--color-text) 3%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-text) 7%, transparent);
+  }
+
+  /*
+    ---- doors ----
+    A door is a promise about what is behind it, so it carries three things
+    and no more: the name a visitor arrived looking for, one line of what
+    they get, and two or three facts that are true without anyone writing
+    them. Counts of case studies and lessons deliberately do not appear -
+    those are inventory, and inventory is not a reason to click.
+  */
+  .door { align-content: start; }
+  /* Height the doors carry on their own, so the row reads as a band across
+     the frame rather than three labels floating at the bottom. */
+  /* ---- the photo panel ----
+     A door that carries slides becomes two columns: the words on the left at
+     a readable measure, the photographs filling everything to their right.
+     `min-height: 0` on the text column stops a long tagline forcing the card
+     taller than the row it is stretching into. */
+  /* The text sits in a column of its own width; the photograph is behind the
+     whole card, not beside the text in a second track. */
+  .door.has-slides {
+    grid-template-columns: minmax(0, 27rem);
+    align-content: start;
+  }
+  .door-text {
+    position: relative; z-index: 1;
+    display: grid; align-content: start; gap: var(--space-3); min-height: 0;
+  }
+
+  /*
+    The photograph as the card's own banner: full bleed to all four edges,
+    under the text rather than next to it.
+
+    The mask is what makes it read as one surface instead of a picture glued
+    onto a panel. It runs along the same 100deg axis as the card's highlight,
+    holding the image at full strength on the right and dissolving it to
+    nothing before it reaches the words - so the left side is simply the card,
+    and there is no edge anywhere for the eye to catch on.
+  */
+  .slides {
+    position: absolute; inset: 0; z-index: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+    --fade: linear-gradient(100deg,
+      transparent 0%,
+      transparent 22%,
+      rgba(0, 0, 0, 0.35) 44%,
+      rgba(0, 0, 0, 0.82) 64%,
+      #000 84%);
+    mask-image: var(--fade);
+    -webkit-mask-image: var(--fade);
+  }
+  .slides img {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    /*
+      2.2s, and ease-in-out at both ends. The brief was "really subtle, where
+      you just kind of pass it off" - a long symmetric fade reads as the room
+      changing rather than as a slideshow advancing. Both images are fully
+      painted throughout, so the crossfade never dips to black.
+    */
+    transition: opacity 2.2s cubic-bezier(0.4, 0, 0.3, 1);
+  }
+  .slides img.on { opacity: 1; }
+
+  /*
+    A scrim over the photograph, on the opposite axis to the mask. The mask
+    decides how much image there is; this decides how bright it is allowed to
+    be, and the top-to-bottom part keeps the heading legible when a slide
+    happens to be pale up there.
+  */
+  .slides::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(9, 9, 12, 0.46) 0%, transparent 38%),
+      linear-gradient(100deg, rgba(9, 9, 12, 0.6) 0%, rgba(9, 9, 12, 0.2) 52%, transparent 100%);
+  }
+
+  /*
+    The narrow doors need a different fade. The cyber range card is nearly
+    twice as wide, so a mask that only opens at 22% still leaves it a wide
+    panel of photograph; on a 4-column card the same mask leaves a sliver,
+    and a sliver of a wide photograph is whatever happened to be at its right
+    edge - here, rack rails, which say nothing.
+
+    So: open earlier, and lean on the scrim rather than the mask to keep the
+    words off the image. The photograph reads as the whole arrangement it is.
+  */
+  .home-lab .slides {
+    --fade: linear-gradient(100deg,
+      transparent 0%,
+      transparent 40%,
+      rgba(0, 0, 0, 0.3) 58%,
+      rgba(0, 0, 0, 0.8) 78%,
+      #000 92%);
+  }
+  /*
+    This photograph is a dark subject - a black server front in a dark room -
+    where the cyber range slide is a lit switch. The same scrim that tames one
+    erases the other, so here the scrim only guards the text side and the
+    image is lifted rather than dimmed.
+  */
+  .home-lab .slides img { filter: brightness(1.08) contrast(1.04); }
+  .home-lab .slides::after {
+    background:
+      linear-gradient(180deg, rgba(9, 9, 12, 0.42) 0%, transparent 40%),
+      /* The facts line runs along the bottom and is the only text that
+         reaches the photograph. Darkening that band is cheaper than moving
+         the image, and it costs nothing where there is no image. */
+      linear-gradient(0deg, rgba(9, 9, 12, 0.62) 0%, rgba(9, 9, 12, 0.2) 34%, transparent 52%),
+      linear-gradient(100deg, rgba(9, 9, 12, 0.7) 0%, rgba(9, 9, 12, 0.18) 58%, transparent 100%);
+  }
+  /*
+    The facts line is the one that runs furthest right, so it is the one that
+    ends up over the photograph. A shadow costs nothing when there is no image
+    behind it and keeps the line readable when there is.
+  */
+  .home-lab .facts { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .slides img { transition: none; }
+  }
+
+  /*
+    Where the words stop, per card, from the 2026-11-24 markup.
+
+    Both marks were the same complaint in two forms: type sitting on top of a
+    photograph. The mask dissolves the image, it does not move it, so the
+    answer is to keep the text out of the part of the card the photograph
+    actually occupies - and the two cards need opposite treatments, because
+    their photographs are busy in different places.
+
+    AI Cyber Range: "move the text below the white cable shadow. move all the
+    4 points down aswell". The pale cable sweep lives in the top half of that
+    frame, so the whole block drops to the bottom of the card. The card was
+    already taller than its content; this uses that slack instead of leaving
+    it under the facts.
+  */
+  .ai-cyber-range.has-slides { align-content: end; }
+
+  /*
+    Home Lab: "make it so the text doesn't cross this line here", drawn along
+    the rack rail that climbs to the right. The facts row is the line that
+    reaches furthest, so the measure is capped as a percentage of the card -
+    the rail is a diagonal in the image and scales with it, which a rem value
+    would not. The row wraps to two lines on a narrow card, which is correct:
+    better two clear lines than one over a photograph.
+  */
+  /*
+    Documentation carries the whiteboard, and a whiteboard is the wrong way
+    round for this site: white board, dark ink, on a page that is dark
+    everywhere else. Dimming it just makes grey mud, because the ink goes down
+    with the board.
+
+    invert(1) hue-rotate(180deg) is the fix. The invert flips light and dark -
+    board to near-black, ink to light - and the hue rotation puts the colours
+    back where they were, because inverting alone turns the red box cyan and
+    the green one magenta. The marker stays recognisably red, green, yellow,
+    purple; only the lightness is reversed. Then brightness pulls the whole
+    thing down to sit under the text rather than compete with it.
+  */
+  .documentation.has-slides .slides img {
+    filter: invert(1) hue-rotate(180deg) brightness(0.95) saturate(1.2);
+  }
+  /*
+    A background, not a banner. The other two cards dissolve their photograph
+    into the right-hand side; this one does not, because the sliver that
+    survives such a mask on a 3-column card is portrait, and a portrait window
+    onto a wide photograph of a whiteboard is a zoomed-in fragment of two
+    boxes - unreadable as a diagram and unreadable as texture.
+
+    So the mask comes off, the image covers the whole card, and a scrim
+    carries the text instead. The crop is cut to roughly the card's own
+    proportions for the same reason: object-fit should be trimming edges, not
+    choosing the subject.
+  */
+  .documentation.has-slides .slides {
+    --fade: none;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  .documentation.has-slides .slides::after {
+    background:
+      linear-gradient(180deg, rgba(9, 9, 12, 0.55) 0%, rgba(9, 9, 12, 0.3) 48%, rgba(9, 9, 12, 0.5) 100%),
+      linear-gradient(100deg, rgba(9, 9, 12, 0.62) 0%, rgba(9, 9, 12, 0.26) 64%, rgba(9, 9, 12, 0.12) 100%);
+  }
+  .documentation.has-slides .door-text { text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+
+  .home-lab.has-slides .door-text { max-width: 56%; }
+  /*
+    The gold dot between facts is drawn on the LEFT of each item after the
+    first, so when the row wraps the dot travels to the next line with its
+    item and the line opens with a bullet hanging in space. This is the only
+    card narrow enough to wrap, so here the dots come off and the gap does
+    the separating instead.
+  */
+  .home-lab.has-slides .facts { column-gap: var(--space-3); row-gap: 0.15rem; }
+  .home-lab.has-slides .facts li + li::before { display: none; }
+
+  .ai-cyber-range { min-height: 11rem; }
+  /*
+    A banner, not a panel. The card is wide and deliberately short: tall enough
+    for the heading, the line and the facts with air under them, and no taller.
+    Letting it stretch into the frame turned it into a square, which reads as a
+    hero image rather than as one of three doors.
+  */
+  .ai-cyber-range.has-slides { min-height: 13.5rem; }
+  /*
+    The bottom row keeps its own height whether or not a card carries a
+    photograph. Home Lab gained one on 2026-11-24 and must not grow taller
+    than Documentation beside it - two cards in a row at different heights
+    read as a mistake, and the banner has no business setting the row.
+  */
+  .home-lab, .documentation { min-height: 9rem; }
+  .door h2 { font-size: var(--text-lg); font-variation-settings: 'wdth' 118; }
+  /*
+    :global(.arrow), not .arrow.
+
+    The arrow is an <Icon> now, so the element lives in Icon.astro's template,
+    not this file's. Astro's scoped styles only tag elements it can see in the
+    template they are written beside, which means a plain `.arrow` rule here
+    silently matches nothing - the arrows rendered, in the wrong colour, with
+    no error anywhere. The ancestor stays scoped; only the last step opts out.
+  */
+  .door :global(.arrow) { color: var(--color-gold); }
+  .door .line { color: var(--color-muted); }
+  /* The arrival tile. Larger type, and the only gold border on the board. */
+  .ai-cyber-range { border-color: color-mix(in srgb, var(--color-gold) 34%, transparent); }
+  /*
+    The one place Science Gothic survives on the board. Its width axis is
+    live here, which is why 'wdth' still means something on this heading and
+    nowhere else.
+  */
+  .ai-cyber-range h2 {
+    font-family: var(--font-tech);
+    font-size: 1.75rem; font-weight: 800;
+    font-variation-settings: 'wdth' 120;
+  }
+  /*
+    Two classes deep, to match `.card ul` and `.card li` rather than lose to
+    them on specificity: those set a ruled vertical list, which is right for
+    the certifications and wrong for a row of three words.
+  */
+  .card ul.facts {
+    display: flex; flex-wrap: wrap; align-items: center;
+    font-size: var(--text-xs); color: var(--color-muted);
+  }
+  .card .facts li {
+    display: inline-flex; align-items: center;
+    border-top: 0; padding-block: 0; gap: 0;
+    font-size: var(--text-xs);
+  }
+  /*
+    One strip, one background-image, N cells. background-size stretches the
+    whole strip to cells x 18px so each -18px step lands exactly on the next
+    logo, which is why LOGO_CELLS has to match the file.
+  */
+  .facts .ico {
+    width: 18px; height: 18px; flex: none;
+    background-image: url('/img/logos.png');
+    background-size: calc(var(--cells) * 18px) 18px;
+    background-position: calc(var(--i) * -18px) 0;
+    background-repeat: no-repeat;
+    margin-right: 0.45em;
+  }
+  .card .facts li + li::before {
+    content: ''; display: inline-block;
+    width: 3px; height: 3px; border-radius: 999px;
+    background: var(--color-gold);
+    margin-inline: var(--space-3);
+  }
+
+  /*
+    ---- feedback ----
+    A line in the corner, not a box. Giving it a card put it at the same
+    weight as the four doors and the certifications, which is a claim the
+    content cannot support - it is an offer, not a destination, and the only
+    thing it needs is to be found by someone already looking for a way to
+    reply.
+
+    Taken out of the grid entirely: absolute inside .board, so it sits in the
+    board's own bottom-right corner, aligned with the right edge of the
+    cards rather than floating at an arbitrary viewport offset.
+
+    A button, not a link, because it does not navigate - it raises the
+    leaving notice first.
+  */
+  .feedback {
+    position: absolute;
+    right: var(--gutter);
+    /* The board's own bottom padding is 8px, so `bottom: 8px` left the link
+       hard against the viewport edge with nothing under it. A corner needs a
+       margin to read as a corner rather than as something that fell off. */
+    bottom: var(--space-4);
+    font: inherit;
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+    background: none;
+    border: 0;
+    padding: 2px 0;
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  .feedback :global(.arrow) {
+    color: var(--vhs-violet);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  /* The glow is behind the text rather than around a border, so there is no
+     edge for the eye to read as a container. */
+  .feedback::before {
+    content: '';
+    /* Horizontal bleed is free; vertical bleed is not - the glow is the last
+       thing on the page, so anything it adds below itself becomes a scrollbar
+       on a board that is meant never to scroll. */
+    position: absolute; inset: -0.35em -1.4em;
+    background: radial-gradient(closest-side,
+      color-mix(in srgb, var(--vhs-violet) 30%, transparent),
+      transparent 75%);
+    pointer-events: none;
+    opacity: 0.55;
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+  .feedback:hover, .feedback:focus-visible { color: var(--color-text); }
+  .feedback:hover::before, .feedback:focus-visible::before { opacity: 1; }
+  .feedback:hover :global(.arrow) { transform: translateX(3px); }
+  .feedback:focus-visible { outline: 2px solid var(--vhs-violet); outline-offset: 4px; border-radius: 4px; }
+
+  /* ---- leaving notice ---- */
+  .leaving {
+    border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+    border-radius: var(--radius-lg);
+    background: rgba(10, 10, 13, 0.96);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    color: var(--color-text);
+    padding: var(--space-4);
+    max-width: 30rem;
+    gap: var(--space-3);
+  }
+  /*
+    Scoped to [open]. A bare `display: grid` on a <dialog> beats the user
+    agent's `display: none`, so a closed dialog stays in the flow - it was
+    adding 204px to the board and breaking the no-scroll fit while being
+    completely invisible.
+  */
+  .leaving[open] { display: grid; }
+  .leaving::backdrop { background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(3px); }
+  .leaving h2 { font-size: var(--text-lg); font-variation-settings: 'wdth' 115; }
+  .leaving .dest, .leaving .note { font-size: var(--text-sm); color: var(--color-muted); }
+  .leaving .row { display: flex; gap: var(--space-3); justify-self: end; }
+  .leaving button, .leaving .go-on {
+    font: inherit; font-size: var(--text-sm);
+    padding: 0.5rem 1rem; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--color-text) 16%, transparent);
+    background: none; color: var(--color-text);
+    text-decoration: none; cursor: pointer;
+  }
+  .leaving .go-on { border-color: var(--vhs-violet); }
+  /* Nothing to continue TO yet, so it cannot pretend to be live. */
+  .leaving .go-on.inert { opacity: 0.4; pointer-events: none; }
+
+  /* ---- certifications ---- */
+  /*
+    Back to one column, stacked, under the name. It belongs to the person
+    rather than to the work, and a bordered strip spanning the full width
+    put it at the same weight as the doors.
+  */
+  .certs { display: grid; gap: var(--space-3); }
+  .certs > header h2 { color: var(--color-muted); font-size: var(--text-base); font-weight: 600; }
+  .certs .certlist { display: grid; }
+  .certs .cert {
+    display: flex; align-items: center; gap: var(--space-3);
+    padding-block: 0.55rem;
+  }
+  .certs .cert:nth-child(2) { border-top: 0; }
+  .badge { width: 76px; height: 76px; flex: none; object-fit: contain; display: block; }
+  .cert-main { display: grid; gap: 0.15rem; flex: 1; min-width: 0; }
+  .cert-main .t { font-weight: 600; font-size: var(--text-lg); }
+  /*
+    A booked exam is not a credential. CompTIA prints CERTIFIED on the artwork
+    either way, so the badge is pulled back to a greyscale ghost until the
+    status says otherwise - the date beside it is the claim being made, not
+    the word on the image.
+  */
+  .certs .scheduled .badge { filter: grayscale(1); opacity: 0.42; }
+  .certs .scheduled .t { color: var(--color-muted); font-weight: 500; }
+  .verify {
+    font-size: var(--text-xs); color: var(--color-gold);
+    text-decoration: none; white-space: nowrap;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-gold) 40%, transparent);
+  }
+  .verify:hover { border-bottom-color: var(--color-gold); }
+  .verify.placeholder { color: var(--color-muted); border-bottom: 0; }
+
+  /* ---- homelab ---- */
+  .homelab h2 { font-size: 1.625rem; font-variation-settings: 'wdth' 120; }
+  .homelab :global(.arrow) { color: var(--color-gold); }
+  /* .card ul is two classes deep, so this has to match it or the row stacks. */
+  .card ul.stats { display: flex; gap: var(--space-5); margin-top: var(--space-2); }
+  .card .stats li { display: grid; border: 0; padding: 0; }
+  .stats strong {
+    font-family: var(--font-display); font-size: 1.5rem; font-weight: 800;
+    font-variation-settings: 'wdth' 120; line-height: 1.1;
+  }
+  .stats span { font-size: var(--text-sm); color: var(--color-muted); }
+
+  /* ---- entrance (CSS, not ScrollTrigger - this page never scrolls) ---- */
+  @keyframes enter {
+    from { opacity: 0; transform: translateY(var(--rise)); filter: blur(8px); }
+    to   { opacity: 1; transform: none; filter: blur(0); }
+  }
+  .board > * { animation: enter var(--dur-base) var(--ease-out) both; }
+  /*
+    The corner link is out of the grid, so it should not ride the grid's
+    entrance: `enter` translates by --rise, which on an element anchored to
+    the bottom edge pushes it off the page for the length of the animation -
+    and leaves it there if the tab is throttled mid-flight. It fades only.
+  */
+  .board > .feedback { animation: fade-in var(--dur-base) var(--ease-out) both; animation-delay: calc(0.04s + var(--stagger) * 5); }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  .board > :nth-child(1) { animation-delay: 0.04s; }
+  .board > :nth-child(2) { animation-delay: calc(0.04s + var(--stagger)); }
+  .board > :nth-child(3) { animation-delay: calc(0.04s + var(--stagger) * 2); }
+  .board > :nth-child(4) { animation-delay: calc(0.04s + var(--stagger) * 3); }
+  .board > :nth-child(5) { animation-delay: calc(0.04s + var(--stagger) * 4); }
+  .board > :nth-child(6) { animation-delay: calc(0.04s + var(--stagger) * 5); }
+  .board > :nth-child(5) { animation-delay: calc(0.04s + var(--stagger) * 4); }
+
+  /* Laptop: drop to 6 columns, two cards per row. */
+  @media (max-width: 68rem) {
+    .board { grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; }
+    /* grid-row has to be released explicitly - a leftover row span from the
+       wide layout would drag a card into a track that no longer exists. */
+    .about, .certs, .door { grid-row: auto; }
+    .about, .ai-cyber-range, .certs { grid-column: span 6; }
+    .home-lab, .documentation { grid-column: span 3; }
+  }
+
+  /* Phone: one column. */
+  @media (max-width: 38rem) {
+    .board { grid-template-columns: 1fr; }
+    .about, .certs, .door { grid-column: 1 / -1; grid-row: auto; }
+    .stats { gap: var(--space-4); }
+  }
+
+  @media (prefers-reduced-motion: reduce) { a.card:hover { transform: none; } }
 </style>
-
-<script>
-  import { initLanding } from '../scripts/landing';
-  import { initLab } from '../scripts/lab';
-  import { initTaskbar } from '../scripts/taskbar';
-  import { initViewer } from '../scripts/viewer';
-  document.addEventListener('astro:page-load', () => {
-    initLab(); initLanding(); initTaskbar(); initViewer();
-    const gate = document.getElementById('gate');
-    gate?.querySelector('[data-enter]')?.addEventListener('click', (e) => {
-      e.preventDefault();
-      try { sessionStorage.setItem('houtech-entered', '1'); } catch {}
-      gate.classList.add('gone');
-      setTimeout(() => gate.remove(), 450);
-    });
-  });
-</script>

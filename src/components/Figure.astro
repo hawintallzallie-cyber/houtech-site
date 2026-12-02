@@ -1,0 +1,136 @@
+---
+/*
+  A photograph with a caption, in the two states a photograph on this site can
+  be in: taken, or still to be taken.
+
+  Extracted on 2026-11-26 because the article layout was rendering the same
+  four branches twice - AVIF-with-fallback, bare src, empty frame, caption or
+  caption placeholder - once for the figure at the top and once for the figure
+  inside a section. The two differ only in their class and in whether the image
+  is eager, which is exactly what a prop is for.
+
+  `alt` and `caption` are kept apart. alt describes the picture for someone who
+  cannot see it; a caption says why the picture is on the page. A figcaption
+  that repeats the alt is read out twice by a screen reader and says the same
+  thing both times - so the caption is never filled in from the alt, and a
+  photograph with no caption written yet says so.
+*/
+import type { Figure } from '../data/panels';
+
+interface Props {
+  figure: Figure;
+  /** 'hero' is the one at the top and loads eagerly; 'inline' is lazy. */
+  variant?: 'hero' | 'inline';
+}
+const { figure, variant = 'inline' } = Astro.props;
+const alt = figure.alt ?? figure.caption ?? '';
+const loading = variant === 'hero' ? 'eager' : 'lazy';
+/*
+  The hero is the largest thing painted on the page and sits above everything
+  else, so it is asked for first rather than taking its turn among twenty
+  lazy ones. `eager` only says "do not defer"; without the priority hint the
+  browser still queues it behind whatever it found earlier in the document.
+
+  Added 2026-11-26 after a page capture caught the frame still empty: the
+  file was fine and served in full, it simply had not been decoded yet.
+*/
+const priority = variant === 'hero' ? 'high' : undefined;
+---
+
+<figure class={variant}>
+  {figure.images?.length
+    ? (
+        /*
+          A row of frames under one caption. The column count comes from how
+          many there are, so a pair reads as a pair and a four reads as a
+          contact strip; below 48rem they all fall to two columns, which is
+          the narrowest a 4:3 frame stays readable at.
+
+          Every image here is already 4:3 on disk, so there is no object-fit:
+          the file is the crop, and a crop made at build time was looked at.
+        */
+        <div class="plate" style={`--cells: ${Math.min(figure.images.length, 4)}`}>
+          {figure.images.map((img) => (
+            img.fallback
+              ? <picture>
+                  <source srcset={img.src} type="image/avif" />
+                  <img src={img.fallback} alt={img.alt} loading="lazy" decoding="async" />
+                </picture>
+              : <img src={img.src} alt={img.alt} loading="lazy" decoding="async" />
+          ))}
+        </div>
+      )
+    : figure.src
+    ? (figure.fallback
+        ? <picture>
+            <source srcset={figure.src} type="image/avif" />
+            <img src={figure.fallback} alt={alt} loading={loading}
+                 decoding="async" fetchpriority={priority} />
+          </picture>
+        : <img src={figure.src} alt={alt} loading={loading}
+               decoding="async" fetchpriority={priority} />)
+    : <div class="frame-empty" aria-hidden="true"><span>photograph</span></div>}
+
+  {/*
+    A hero that HAS its picture and no caption gets no caption, not a
+    placeholder. Marked 2026-11-26 on the Home Lab hero, where the caption was
+    a sentence doing a label's job; the label is now on the picture.
+
+    A hero with no picture yet still gets the placeholder, because there the
+    empty line is the to-do rather than a decision.
+  */}
+  {figure.caption
+    ? <figcaption class:list={[{ placeholder: !figure.src && !figure.images?.length }]}>{figure.caption}</figcaption>
+    : (variant === 'hero' && figure.src)
+      ? null
+      : <figcaption class="placeholder">[placeholder: caption &mdash; what this photograph shows]</figcaption>}
+</figure>
+
+<style>
+  figure { margin: 0; display: grid; gap: var(--space-2); }
+  .inline { margin-block: var(--space-4); }
+  img {
+    width: 100%; display: block;
+    border-radius: var(--radius-lg);
+    border: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
+  }
+  figcaption {
+    font-size: var(--text-xs); color: var(--color-muted);
+    line-height: 1.5; max-width: 60ch;
+  }
+
+  /*
+    The gap is --space-2 rather than nothing, so the row reads as several
+    photographs rather than as one wide one that happens to have seams. It is
+    also deliberately smaller than the gap between a figure and the prose: the
+    frames belong to each other more than they belong to the paragraph.
+  */
+  .plate {
+    display: grid;
+    grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .plate img { border-radius: var(--radius); }
+  @media (max-width: 48rem) {
+    .plate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  /*
+    A photograph that does not exist yet.
+
+    Held at the aspect ratio of the picture it is waiting for - the desk shot
+    that was in the hero slot is 1.56:1 - so dropping the real file in does not
+    reflow the page around it. Dashed rather than solid, because a solid frame
+    reads as a deliberate black panel and a dashed one reads as a gap. Visible
+    enough to nag, quiet enough not to win: in the hero slot it is the largest
+    thing above the fold, and it should not also be the loudest.
+  */
+  .frame-empty {
+    aspect-ratio: 1.56; border-radius: var(--radius-lg);
+    display: grid; place-items: center;
+    background: rgba(8, 8, 10, 0.72);
+    border: 1px dashed color-mix(in srgb, var(--color-text) 16%, transparent);
+    color: var(--color-muted); font-size: var(--text-sm);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+</style>

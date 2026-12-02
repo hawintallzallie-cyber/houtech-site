@@ -1,0 +1,39 @@
+---
+/*
+  A list row for dense collections. The ordinal sits in its own column so the
+  titles form one clean left edge no matter how long the numbers get.
+*/
+import { entryUrl, PLACEHOLDER, type Entry } from '../data/library';
+interface Props { entry: Entry }
+const { entry } = Astro.props;
+const summary = entry.summary && entry.summary !== PLACEHOLDER ? entry.summary : null;
+---
+
+<a class="row" href={entryUrl(entry)} data-rise>
+  {entry.id && <span class="ord" aria-hidden="true">{entry.id}</span>}
+  <span class="body">
+    <span class="title">{entry.title}</span>
+    {summary && <span class="sum">{summary}</span>}
+  </span>
+</a>
+
+<style>
+  .row {
+    display: grid; grid-template-columns: 2.75rem 1fr; align-items: baseline;
+    gap: var(--space-3);
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+    text-decoration: none;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  .row:hover, .row:focus-visible { color: var(--color-gold); }
+
+  .ord { color: var(--color-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  .row:hover .ord { color: inherit; }
+
+  .body { display: flex; flex-direction: column; gap: var(--space-1); }
+  .title { text-wrap: balance; }
+  .sum { color: var(--color-muted); font-size: var(--text-sm); }
+
+  @media (max-width: 30rem) { .row { grid-template-columns: 2.25rem 1fr; } }
+</style>

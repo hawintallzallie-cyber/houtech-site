@@ -1,0 +1,27 @@
+---
+/*
+  One route for every door: /ai-cyber-range, /home-lab, /documentation.
+
+  Deliberately at the root rather than under /work or /projects. These URLs go
+  on a resume next to the line that mentions them, and a resume line is not
+  the place to explain a folder structure - houtech.com/ai-cyber-range is a
+  thing someone can read aloud, type from a printed page, and land inside.
+*/
+import Panel from '../layouts/Panel.astro';
+import PanelArticle from '../layouts/PanelArticle.astro';
+import { panels } from '../data/panels';
+
+export function getStaticPaths() {
+  return panels.map((p) => ({ params: { panel: p.slug }, props: { panel: p } }));
+}
+
+const { panel } = Astro.props;
+
+/*
+  Two shapes, chosen by the data rather than by the slug. See `format` on the
+  Panel type for which panel wants which and why.
+*/
+const Layout = panel.format === 'article' ? PanelArticle : Panel;
+---
+
+<Layout panel={panel} />

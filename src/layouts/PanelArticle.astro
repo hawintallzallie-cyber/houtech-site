@@ -1,0 +1,1124 @@
+---
+/*
+  A panel rendered as a long-form article.
+
+  The constellation layout in Panel.astro asks "which of four things did you
+  come for" and puts the writing on four sub-pages. That is the right shape for
+  a project someone is navigating. It is the wrong shape for a project someone
+  is READING - and the Home Lab is the one panel whose sections are a sequence
+  rather than a menu: it started badly in January, it was rebuilt in October, it
+  broke in a dozen instructive ways, and it is running now. Four cards hide that
+  sequence behind four clicks.
+
+  So this is the engineering-blog shape, the one blog.cloudflare.com uses:
+  topic chips, a dateline, a title, a byline, a read time, a hero figure, then
+  one column of prose at a reading measure with a sticky contents rail beside
+  it. Nothing here is new to the site - the rail is the one from Article.astro,
+  the surface and the skyline are Panel.astro's, and every colour and size is a
+  token. Only the arrangement is new.
+
+  The sub-pages still generate. A link to /home-lab/built that someone already
+  has keeps working; it just is not the only way to read the paragraph any more.
+*/
+import Base from './Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+import Figure from '../components/Figure.astro';
+import VlanMap from '../components/diagrams/VlanMap.astro';
+import DeployPipeline from '../components/diagrams/DeployPipeline.astro';
+import type { Figure as FigureData, Panel, Section } from '../data/panels';
+
+/*
+  Name to component. A lookup rather than a dynamic import because there will
+  only ever be a handful, and a table that lists them is a table you can read -
+  the Section type's `diagram` union and these keys fail to compile the moment
+  they disagree.
+*/
+const diagrams = {
+  'vlan-map': VlanMap,
+  'deploy-pipeline': DeployPipeline,
+} satisfies Record<NonNullable<Section['diagram']>, unknown>;
+
+/*
+  Where the arrow in the corner goes.
+
+  The four doors are children of the landing board, so the default is home and
+  the wordmark says so. A project is a child of the library it was found in,
+  and sending a reader back to the board from there costs them the list they
+  were scanning. One optional prop rather than a second layout.
+*/
+interface Props {
+  panel: Panel;
+  back?: { href: string; label: string };
+}
+const { panel, back } = Astro.props;
+
+const anchor = (s: string) =>
+  s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/*
+  The contents rail and the body are generated from one list, so they can never
+  disagree about what is on the page. The timeline is a section here rather than
+  a hub - it is the first thing in the story, so it reads first.
+*/
+type Part =
+  | { id: string; heading: string; kind: 'timeline' }
+  | { id: string; heading: string; kind: 'prose'; body?: string[]; href?: string;
+      figures?: FigureData[]; diagram?: Section['diagram']; tables?: Section['tables'];
+      seeAlso?: Section['seeAlso'] }
+  | { id: string; heading: string; kind: 'parts' };
+
+const parts: Part[] = [
+  ...(panel.timeline?.length
+    ? [{ id: 'timeline', heading: 'The short version', kind: 'timeline' as const }]
+    : []),
+  ...(panel.sections ?? []).map((s) => ({
+    id: anchor(s.heading),
+    heading: s.heading,
+    kind: 'prose' as const,
+    body: s.body,
+    href: s.href,
+    figures: s.figures,
+    diagram: s.diagram,
+    tables: s.tables,
+    seeAlso: s.seeAlso,
+  })),
+  ...(panel.files?.length
+    ? [{ id: 'printed-parts', heading: 'Printed parts', kind: 'parts' as const }]
+    : []),
+];
+
+/*
+  Read time, counted rather than claimed. 225 words a minute is the figure
+  Medium settled on and the one most engineering blogs use; rounding up means a
+  short page says "1 minute read" instead of "0".
+
+  It counts what is actually on this page - the brief, every rendered
+  paragraph, the timeline notes - so it stays honest when a section is added.
+*/
+const words = [
+  panel.brief ?? '',
+  panel.filesIntro ?? '',
+  ...(panel.timeline ?? []).map((m) => `${m.label} ${m.note ?? ''}`),
+  ...parts.flatMap((p) => (p.kind === 'prose' ? p.body ?? [] : [])),
+  /*
+    Captions count. Marked 2026-11-26 as "update" against the read time, and
+    it was understating the page: twenty photographs arrived with captions
+    carrying material that is nowhere in the prose - the fan modification, the
+    plan that did not survive, the cable that failed its test - and none of it
+    was being counted. A caption a reader stops to read is reading time.
+  */
+  panel.figure?.caption ?? '',
+  ...(panel.figure?.callouts ?? []).map((c) => `${c.label} ${c.note ?? ''}`),
+  ...parts.flatMap((p) =>
+    p.kind === 'prose' ? (p.figures ?? []).map((f) => f.caption ?? '') : []),
+].join(' ').trim().split(/\s+/).filter(Boolean).length;
+const minutes = Math.max(1, Math.round(words / 225));
+
+/* The chips above the title: what this project is made of, in four words each. */
+const topics = (panel.facts ?? []).map((f) => f.label);
+---
+
+<Base title={`${panel.title} - HouTech`} description={`${panel.title}, by Michael Daly.`}>
+
+  <div class="skyline" aria-hidden="true"><div class="skyline-blur"></div></div>
+
+  {/*
+    The view-transition name is kept exactly as Panel.astro had it. It is what
+    makes the tile on the board expand into this page, and changing the shape of
+    the page behind the door is no reason to take the door away.
+  */}
+  <main class="paper" data-slug={panel.slug} data-vt={`door-${panel.slug}`}
+        style={`view-transition-name: door-${panel.slug}`}>
+
+    <nav class="crumb">
+      {back
+        ? <a href={back.href} class="back"><span aria-hidden="true">&larr;</span> {back.label}</a>
+        : <a href="/" class="back"><span aria-hidden="true">&larr;</span> <Wordmark still /></a>}
+    </nav>
+
+    <div class="shell">
+      <article class="piece">
+
+        <header class="head">
+          {topics.length > 0 && (
+            <ul class="topics">
+              {topics.map((t) => <li>{t}</li>)}
+            </ul>
+          )}
+
+          {panel.dateline && <p class="dateline">{panel.dateline}</p>}
+
+          <h1>{panel.title}</h1>
+
+          {panel.tagline
+            ? <p class="standfirst">{panel.tagline}</p>
+            : <p class="standfirst placeholder">[placeholder: one line - what this is, in your words]</p>}
+
+          <p class="byline">Michael Daly</p>
+
+          <div class="meta">
+            <span class="read">{minutes} minute read</span>
+            <button class="copy" type="button" data-copy>Copy link</button>
+            {panel.angle && <span class="angle">{panel.angle}</span>}
+          </div>
+        </header>
+
+        {panel.figure && (
+          /*
+            The hero, and the things that hang off it.
+
+            `.stage` is the positioning context for all three: the badge over
+            the corner of the picture, the legend out in the rail column, and
+            the SVG the leader lines are drawn into. Keeping them in one
+            wrapper means the line is drawn between two boxes that share a
+            coordinate space, so it needs no scroll handler to stay put.
+          */
+          <div class="stage">
+            <Figure figure={panel.figure} variant="hero" />
+
+            {panel.figure.badge && <p class="badge">{panel.figure.badge}</p>}
+
+            {panel.figure.callouts?.length ? (
+              <>
+                {/*
+                  overflow:visible, because the line's whole job is to leave
+                  this box - it starts out in the margin and ends on the
+                  picture. aria-hidden because a line says nothing a screen
+                  reader can use; the label and the note are the content.
+                */}
+                <svg class="leaders" aria-hidden="true" data-leaders></svg>
+
+                <ul class="legend" data-legend>
+                  {panel.figure.callouts.map((c, i) => (
+                    <li>
+                      <button type="button" data-pin={i}
+                              data-x={c.x} data-y={c.y} data-note={c.note ?? ''}
+                              aria-expanded="false">{c.label}</button>
+                    </li>
+                  ))}
+                </ul>
+
+                {/*
+                  Where a chosen callout's sentence appears - in the slot the
+                  caption used to occupy, which is empty now by request. One
+                  at a time: five sentences under a photograph is a paragraph
+                  pretending to be labels.
+                */}
+                <p class="pin-note" data-note-slot aria-live="polite" hidden></p>
+              </>
+            ) : null}
+          </div>
+        )}
+
+        {panel.brief
+          ? <p class="lead">{panel.brief}</p>
+          : <p class="lead placeholder">[placeholder: three lines &mdash; what it is, why it exists, what it proves]</p>}
+
+        {parts.map((part) => (
+          <section id={part.id}>
+            {/*
+              The heading is the anchor. Cloudflare reveals a "Copy link"
+              control above each heading on hover; the same idea costs one
+              pseudo-element here - a hairline link glyph in the left margin
+              that only appears when you are near the heading, so the headings
+              themselves stay clean when you are just reading.
+            */}
+            <h2>
+              <a class="hook" href={`#${part.id}`} aria-label={`Link to ${part.heading}`}>#</a>
+              {part.heading}
+            </h2>
+
+            {part.kind === 'timeline' && panel.timeline && (
+              <ol class="timeline">
+                {panel.timeline.map((m, i) => (
+                  <li class:list={['stop', { last: i === panel.timeline!.length - 1 }]}>
+                    <span class="dot" aria-hidden="true"></span>
+                    <span class="when">{m.date}</span>
+                    <div class="said">
+                      <span class="what">{m.label}</span>
+                      {m.note && <span class="note">{m.note}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {/*
+              Prose, with the section's own photograph after the FIRST paragraph
+              rather than after the last.
+
+              It was at the end to begin with, which put the February desk shot
+              six paragraphs below the sentence about the February desk - near
+              enough to be in the right section and far enough to illustrate
+              nothing. An opening paragraph is what a photograph is for.
+
+              The figure is declared by the section, not matched by id. The
+              first version checked `part.id === 'where-it-is-now'` and reached
+              into the panel's `slides` array, which meant the layout decided
+              which paragraph a photograph belonged to - and would have silently
+              stopped working the day a heading was reworded.
+            */}
+            {part.kind === 'prose' && (
+              part.body?.length
+                ? part.body.map((para, i, all) => (
+                    <>
+                      <p>{para}</p>
+                      {/*
+                        The table sits against its paragraph the way a figure
+                        does, and before the figures, because it is finishing
+                        the sentence above it rather than illustrating it.
+                      */}
+                      {(part.tables ?? [])
+                        .filter((tb) => Math.min(tb.after ?? 0, all.length - 1) === i)
+                        .map((tb) => (
+                        <figure class="tablefig">
+                          <table>
+                            <thead>
+                              <tr>{tb.head.map((h, c) => <th scope="col" class={!tb.plain && c === tb.head.length - 1 ? 'num' : undefined}>{h}</th>)}</tr>
+                            </thead>
+                            <tbody>
+                              {tb.rows.map((r) => (
+                                <tr>{r.map((cell, c) => (
+                                  c === 0
+                                    ? <th scope="row">{cell}</th>
+                                    : <td class={!tb.plain && c === r.length - 1 ? 'num' : undefined}>{cell}</td>
+                                ))}</tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          {tb.caption && <figcaption>{tb.caption}</figcaption>}
+                        </figure>
+                      ))}
+                      {/*
+                        Every figure whose `after` lands on this paragraph.
+                        An index past the end is clamped to the last paragraph
+                        rather than dropped silently - a photograph that fails
+                        to render is worse than one in roughly the right place,
+                        and the clamp is what stops a figure disappearing when
+                        a paragraph is later cut.
+                      */}
+                      {(part.figures ?? [])
+                        .filter((f) => Math.min(f.after ?? 0, all.length - 1) === i)
+                        .map((f) => <Figure figure={f} />)}
+                    </>
+                  ))
+                : (
+                    <>
+                      <p class="placeholder">[placeholder: {part.heading.toLowerCase()} &mdash; your account, drawn from the vault notes]</p>
+                      {(part.figures ?? []).map((f) => <Figure figure={f} />)}
+                    </>
+                  )
+            )}
+
+            {/*
+              The diagram closes the section rather than interrupting it.
+
+              Deliberately not pinned to a paragraph index the way the
+              photograph is. The photograph illustrates one sentence - the desk,
+              in the first line - so it belongs against that line. The diagram
+              is what the whole section adds up to: six paragraphs of gateway,
+              firewall, switch and hosts, and then the shape they make. Putting
+              it last also means no magic number here goes stale the day a
+              paragraph is inserted.
+            */}
+            {part.kind === 'prose' && part.diagram && (
+              (() => { const Diagram = diagrams[part.diagram]; return <Diagram />; })()
+            )}
+
+            {/*
+              One line out to another project, after the account and after the
+              diagram, because it is the reader's exit from this section and
+              not part of what the section is saying. Plain text and an arrow
+              rather than the handoff's box: a box here would compete with the
+              real handoff at the foot of the page.
+            */}
+            {part.kind === 'prose' && part.seeAlso && (
+              <p class="seealso">
+                <a href={part.seeAlso.href}>{part.seeAlso.label} <span aria-hidden="true">&rarr;</span></a>
+              </p>
+            )}
+
+            {part.kind === 'parts' && panel.files && (
+              <>
+                {panel.filesIntro
+                  ? <p>{panel.filesIntro}</p>
+                  : <p class="placeholder">[placeholder: one line &mdash; why these had to be made rather than bought]</p>}
+                <ul class="files">
+                  {panel.files.map((f) => (
+                    <li>
+                      <span class="t">{f.label}</span>
+                      {f.href
+                        ? <a class="dl" href={f.href} rel="noopener">Printables &rarr;</a>
+                        : <span class="dl placeholder">[Printables link]</span>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        ))}
+
+        {/*
+          The pointer off the end. Outside the last <section> on purpose: it
+          belongs to the page, not to whatever section happens to be last, and
+          it stays put when sections are reordered.
+        */}
+        {panel.handoff && (
+          <a class="handoff" href={panel.handoff.href}>
+            <p>{panel.handoff.text}</p>
+            <span class="go">{panel.handoff.label} <span aria-hidden="true">&rarr;</span></span>
+          </a>
+        )}
+      </article>
+
+      <aside class="rail" aria-label="On this page">
+        <p class="rail-title">On this page</p>
+        <nav>
+          {parts.map((p) => <a href={`#${p.id}`} data-toc={p.id}>{p.heading}</a>)}
+        </nav>
+      </aside>
+    </div>
+
+  </main>
+</Base>
+
+<script>
+  /*
+    Two small behaviours, both rebound on every page swap because the
+    ClientRouter keeps the document alive between navigations.
+  */
+  function initArticle() {
+    // 1. Which section am I in. Same observer as Article.astro.
+    const links = document.querySelectorAll<HTMLAnchorElement>('[data-toc]');
+    if (links.length) {
+      const byId = new Map([...links].map((a) => [a.dataset.toc!, a]));
+      const seen = new Set<string>();
+      const io = new IntersectionObserver(
+        (items) => {
+          for (const it of items) {
+            if (it.isIntersecting) seen.add(it.target.id);
+            else seen.delete(it.target.id);
+          }
+          // The topmost visible section wins, so scrolling up does not lag.
+          const first = [...byId.keys()].find((id) => seen.has(id));
+          byId.forEach((a, id) => a.toggleAttribute('data-active', id === first));
+        },
+        { rootMargin: '0px 0px -65% 0px' },
+      );
+      document.querySelectorAll('.piece section[id]').forEach((s) => io.observe(s));
+    }
+
+    // 2. Copy link. The button says what happened and then says what it is
+    //    again, because a button that stays on "Copied" is a button you cannot
+    //    tell is still working.
+    const copy = document.querySelector<HTMLButtonElement>('[data-copy]');
+    if (copy) {
+      copy.addEventListener('click', async () => {
+        /*
+          Two ways, because the first one is not always allowed. The async
+          clipboard API needs a secure context AND an un-denied permission, and
+          it rejects rather than degrades. The textarea route is the pre-2018
+          way and still works everywhere, so it is the fallback rather than the
+          error message - telling someone to copy it themselves is not a
+          feature.
+        */
+        let ok = false;
+        try {
+          await navigator.clipboard.writeText(location.href);
+          ok = true;
+        } catch {
+          const slip = document.createElement('textarea');
+          slip.value = location.href;
+          // Off-screen rather than hidden: a display:none textarea cannot be
+          // selected, and an unselected textarea copies nothing.
+          slip.setAttribute('style', 'position:fixed;top:-100vh;opacity:0');
+          document.body.append(slip);
+          slip.select();
+          try { ok = document.execCommand('copy'); } catch { ok = false; }
+          slip.remove();
+        }
+        copy.textContent = ok ? 'Copied' : 'Could not copy';
+        setTimeout(() => { copy.textContent = 'Copy link'; }, 1600);
+      });
+    }
+
+    // 3. The hero callouts: a label out in the margin, a line to the thing it
+    //    names, and its sentence under the photograph.
+    initCallouts();
+  }
+
+  function initCallouts() {
+    const stage = document.querySelector<HTMLElement>('.stage');
+    const svg = stage?.querySelector<SVGSVGElement>('[data-leaders]');
+    const img = stage?.querySelector<HTMLImageElement>('figure.hero img');
+    /*
+      `[data-note-slot]`, not `[data-note]`: the buttons each carry their own
+      `data-note`, so the shorter selector matched the first BUTTON and the
+      sentence was written into a label.
+    */
+    const note = stage?.querySelector<HTMLElement>('[data-note-slot]');
+    const pins = [...(stage?.querySelectorAll<HTMLButtonElement>('[data-pin]') ?? [])];
+    if (!stage || !svg || !img || !pins.length) return;
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    let active: HTMLButtonElement | null = null;
+
+    function clear() {
+      svg!.replaceChildren();
+      pins.forEach((p) => p.setAttribute('aria-expanded', 'false'));
+      if (note) { note.textContent = ''; note.hidden = true; }
+      active = null;
+    }
+
+    function draw(btn: HTMLButtonElement) {
+      const s = stage!.getBoundingClientRect();
+      const i = img!.getBoundingClientRect();
+      const b = btn.getBoundingClientRect();
+
+      /*
+        The SVG is sized to the stage and left to overflow. The labels sit
+        OUTSIDE it - off to the left at wide widths, below it at narrow ones -
+        so the line's start point is a negative coordinate or one past the
+        bottom edge, and overflow:visible is what lets it be drawn at all.
+      */
+      svg!.setAttribute('viewBox', `0 0 ${s.width} ${s.height}`);
+      svg!.setAttribute('width', String(s.width));
+      svg!.setAttribute('height', String(s.height));
+
+      const tx = i.left - s.left + i.width * Number(btn.dataset.x);
+      const ty = i.top - s.top + i.height * Number(btn.dataset.y);
+
+      /*
+        Start from whichever edge of the label faces the picture, so the line
+        never crosses its own label. Below 96rem the labels sit under the
+        photograph and the nearest edge is the top one.
+      */
+      const under = b.top >= i.bottom;
+      const sx = under
+        ? b.left - s.left + b.width / 2
+        : (b.left - s.left > i.width / 2 ? b.left : b.right) - s.left;
+      const sy = under ? b.top - s.top : b.top - s.top + b.height / 2;
+
+      const line = document.createElementNS(SVG_NS, 'path');
+      line.setAttribute('d', `M ${sx} ${sy} L ${tx} ${ty}`);
+      /*
+        Styled inline rather than by class. Astro scopes this component's CSS
+        with a generated attribute that it stamps on the markup at build time,
+        and an element created here has never been through that - so a class
+        would match nothing.
+      */
+      line.setAttribute('style',
+        'fill:none;stroke:var(--color-gold);stroke-width:1;'
+        + 'stroke-linecap:round;opacity:0.85');
+
+      const dot = document.createElementNS(SVG_NS, 'circle');
+      dot.setAttribute('cx', String(tx));
+      dot.setAttribute('cy', String(ty));
+      dot.setAttribute('r', '4.5');
+      dot.setAttribute('style',
+        'fill:var(--color-gold);stroke:var(--color-bg);stroke-width:1.5');
+
+      svg!.replaceChildren(line, dot);
+    }
+
+    pins.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        // Clicking the open one closes it, so there is always a way back to
+        // the photograph with nothing drawn on it.
+        if (active === btn) { clear(); return; }
+        clear();
+        active = btn;
+        btn.setAttribute('aria-expanded', 'true');
+        draw(btn);
+        if (note && btn.dataset.note) {
+          note.textContent = btn.dataset.note;
+          note.hidden = false;
+        }
+      });
+    });
+
+    stage.addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key === 'Escape' && active) clear();
+    });
+
+    /*
+      The line is drawn in pixels between two boxes, so it has to be redrawn
+      when either box moves. Scrolling does not move them relative to each
+      other - they share a positioning context - but a resize does, and so
+      does the photograph finishing its load and taking up its real height.
+    */
+    const again = () => { if (active) draw(active); };
+    new ResizeObserver(again).observe(stage);
+    if (!img.complete) img.addEventListener('load', again, { once: true });
+  }
+
+  document.addEventListener('astro:page-load', initArticle);
+</script>
+
+<style>
+  /* The backdrop is the board's, so the room feels like the same site. */
+  :global(body:has(.paper)) { background: var(--color-bg); }
+
+  .skyline {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: url('/img/skyline.webp') center / cover no-repeat;
+    background-image: image-set(
+      url('/img/skyline.avif') type('image/avif'),
+      url('/img/skyline.webp') type('image/webp'));
+  }
+  /*
+    Darker than the panel's veil, and deliberately so. A panel is a diagram you
+    look at; this is six thousand words you read, and a photograph behind a
+    reading column is a photograph you end up fighting. It stays visible at the
+    top, where the title is, and sinks away under the prose.
+  */
+  .skyline::after {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(44rem 26rem at 10% 0%, color-mix(in srgb, var(--color-gold) 10%, transparent), transparent 68%),
+      linear-gradient(180deg,
+        color-mix(in srgb, var(--color-bg) 74%, transparent) 0%,
+        color-mix(in srgb, var(--color-bg) 94%, transparent) 30%,
+        var(--color-bg) 62%);
+  }
+  .skyline-blur {
+    position: absolute; inset: 0;
+    --blur: 16px;
+    backdrop-filter: blur(var(--blur));
+    -webkit-backdrop-filter: blur(var(--blur));
+  }
+
+  .paper {
+    position: relative; z-index: 1;
+    width: min(100%, 72rem);
+    margin-inline: auto;
+    padding: var(--space-3) var(--gutter) var(--space-7);
+    display: grid; gap: var(--space-5); align-content: start;
+  }
+
+  .crumb a {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    font-size: 1.1rem; text-decoration: none; color: var(--color-muted);
+  }
+  .crumb a:hover { color: var(--color-text); }
+
+  /*
+    Both tracks are sized, and the reason is a void.
+
+    The rail started as `1fr`, which gave it 448px to hold 230px of links and
+    left a column of nothing down the right of every page. Cloudflare's own
+    measurements at 1440 are a 715px column, a 125px gap, and a 230px rail
+    sitting flush to the right edge - the rail is a fixed thing, not the
+    leftovers. 44rem and 14.5rem are those two numbers in rem; --space-7 is the
+    gap, four pixels off theirs.
+  */
+  .shell {
+    display: grid;
+    grid-template-columns: minmax(0, 44rem) 14.5rem;
+    gap: var(--space-7);
+    align-items: start;
+  }
+
+  /* ---- masthead ---- */
+
+  .head { display: grid; gap: var(--space-3); }
+
+  /*
+    The topic line: what this project is made of, not a row of badges competing
+    with the title underneath it.
+
+    Set as one line of words divided by rules rather than four outlined pills.
+    The pills were the last of the 999px shapes above the fold and, with four of
+    them in a row, the borders drew more than the words did - the reader counted
+    boxes before reading any of them. A divider is the smallest mark that still
+    says "these are separate items", and it leaves the words as the only thing
+    with ink.
+
+    The rule is a `::before` on every item but the first, so it belongs to the
+    gap rather than to either word; when the line wraps, the item that starts
+    the new row carries no leading bar.
+  */
+  .topics {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-wrap: wrap;
+    font-size: var(--text-xs); color: var(--color-muted);
+  }
+  .topics li { display: flex; align-items: baseline; }
+  .topics li + li::before {
+    content: '|';
+    margin-inline: var(--space-3);
+    color: color-mix(in srgb, var(--color-text) 22%, transparent);
+  }
+
+  .dateline {
+    font-size: var(--text-xs); color: var(--color-muted);
+    text-transform: uppercase; letter-spacing: 0.1em;
+    margin-bottom: calc(var(--space-2) * -1);
+  }
+
+  /*
+    Both heading sizes are rungs on the site's own golden scale, and they land
+    within 6% of Cloudflare's measured 42px and 36px without borrowing either
+    number. h1 is --text-xl, whose top is base x phi^2 - the rung the token file
+    already labels "page titles". h2 is one step below it at base x phi^(5/3),
+    which is 37.9px. The step between them is a single cube-root-of-phi note, so
+    a section heading reads as subordinate to the title rather than as a second
+    title.
+  */
+  h1 {
+    font-size: var(--text-xl);
+    font-variation-settings: 'wdth' 120;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+
+  /*
+    MARKED 2026-11-26: "one line."
+
+    It was --text-lg capped at a 48ch measure, and broke after
+    "configuration" - which left the word "setup" alone on a line of its own,
+    directly under a two-word title.
+
+    Two things were doing the wrapping, and the cap was the bigger one: at
+    48ch the line had to break well before the column ran out. Lifting the cap
+    and coming down one rung of the scale, to --text-md, puts the sentence at
+    687px in a 704px column. The tracking is a hair negative on top of that,
+    which a large line carries invisibly and which is what turns seventeen
+    pixels of slack into enough not to worry about.
+
+    Deliberately NOT `text-wrap: nowrap`. The margin here is about two percent,
+    and a sentence that no longer fits should go back to two lines rather than
+    run off the side of the page.
+  */
+  .standfirst {
+    font-size: var(--text-md); line-height: 1.4;
+    letter-spacing: -0.012em;
+    color: var(--color-muted); max-width: none;
+  }
+
+  .byline { font-size: var(--text-sm); }
+
+  /*
+    The read time and the copy control, on one hairline-separated row. This is
+    the row that makes a page read as an article rather than as a project card,
+    and it is the cheapest part of the whole format to get right.
+  */
+  .meta {
+    display: flex; align-items: center; gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-top: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
+    font-size: var(--text-xs); color: var(--color-muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .copy {
+    appearance: none; background: none; border: 0; padding: 0;
+    font: inherit; letter-spacing: inherit; text-transform: inherit;
+    color: var(--color-muted); cursor: pointer;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  .copy:hover { color: var(--color-gold); }
+  /* The gold full stop between items on the meta row. */
+  .copy::before, .angle::before {
+    content: ''; display: inline-block;
+    width: 3px; height: 3px; border-radius: 999px; vertical-align: 0.25em;
+    background: var(--color-gold); margin-right: var(--space-3);
+  }
+
+  /* Figures and their captions live in components/Figure.astro. */
+
+  /* ---- the hero and the things that hang off it ---- */
+
+  .stage { position: relative; }
+
+  /*
+    MARKED 2026-11-26: "Add a little card here that says present."
+
+    A card, which is what was asked for and which is rectangular. It was a
+    999px pill first, borrowed off the topic chips, and that was the wrong
+    instinct twice over: it put a tenth pill above the fold on a page that
+    already had nine, and a chip is a tag - a thing you could click, one of a
+    set - while this is a date stamp on a photograph. Different object,
+    different shape.
+
+    Darker and blurred behind, because unlike the chips up there this one is
+    lying on a photograph and has to stay readable over whatever is under it.
+  */
+  .badge {
+    position: absolute; top: var(--space-3); left: var(--space-3); margin: 0;
+    font-size: var(--text-xs); color: var(--color-text);
+    text-transform: uppercase; letter-spacing: 0.1em;
+    padding: 0.35rem 0.7rem; border-radius: var(--radius);
+    border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+    background: color-mix(in srgb, var(--color-bg) 72%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  /*
+    The callout list.
+
+    In flow under the photograph by default: a row of small buttons, which
+    works at any width and needs no room that is not already there.
+  */
+  .legend {
+    list-style: none; margin: var(--space-3) 0 0; padding: 0;
+    display: flex; flex-wrap: wrap; gap: var(--space-2);
+  }
+  /*
+    Rectangles, not pills. Five pill buttons here plus a pill badge on the
+    photograph plus the four topic chips at the top put ten of the same shape
+    above the fold, and at that count the shape stops meaning anything - it
+    just reads as the house style for "small thing". The topic line at the top
+    has since dropped its pills too, so nothing above the fold is a rounded
+    capsule any more.
+  */
+  .legend button {
+    appearance: none; cursor: pointer; font: inherit;
+    font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--color-muted); text-align: left;
+    padding: 0.35rem 0.6rem; border-radius: var(--radius);
+    border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+    background: none;
+    transition: color var(--dur-fast) var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out);
+  }
+  .legend button:hover { color: var(--color-text); }
+  .legend button[aria-expanded='true'] {
+    color: var(--color-gold);
+    border-color: color-mix(in srgb, var(--color-gold) 55%, transparent);
+  }
+
+  /*
+    MARKED 2026-11-26: "These seem too subtle. add a box behind it."
+
+    They were - the same size and colour as a photograph's caption, which is
+    what the eye had been trained on by the twenty figures below. But this is
+    not a caption: it only exists because it was asked for, and a line that
+    appears on demand has to look like an answer. So it gets a surface, a step
+    up in size, and full-strength text.
+
+    The gold edge is the same gold as the leader line and the active label, so
+    the three things that light up together are visibly one thing.
+  */
+  .pin-note {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-sm); color: var(--color-text);
+    line-height: 1.55;
+    /*
+      `none`, explicitly: global.css caps every paragraph at 60ch, and under
+      this one that made the panel resize itself to each sentence - a fixed
+      slot under the photograph that appeared to move every time a different
+      label was chosen. Deleting the local cap was not enough; the global one
+      had to be answered.
+    */
+    max-width: none;
+    padding: var(--space-3);
+    border-radius: var(--radius);
+    border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
+    border-left: 2px solid var(--color-gold);
+    background: color-mix(in srgb, var(--color-surface) 75%, transparent);
+  }
+
+  .leaders {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    overflow: visible; pointer-events: none;
+  }
+
+  /*
+    Out in the margin, once there is a margin to put it in.
+
+    96rem rather than the 64rem the rail uses: the paper stops growing at
+    72rem, so everything past that is empty page on both sides, and 96rem is
+    where the left-hand one is wide enough for a column of labels without
+    crowding the picture. Below it the list stays under the photograph, which
+    is where it already was.
+
+    The LEFT margin, not the right. The right is the contents rail, and the
+    rail is sticky - scrolling the hero up would have slid these labels
+    underneath a pinned table of contents. The left side has nothing in it at
+    any scroll position.
+  */
+  /*
+    MARKED 2026-11-26: "Space these out."
+
+    And out in the margin they stop being buttons in a row and become a list
+    down a rule - which the page already has a form for, on the other side.
+    This is the contents rail mirrored: a hairline the items hang off, no box
+    around each one, and the active item marking itself by colouring its
+    segment of the rule gold.
+
+    That is the version of "space these out" worth building. Five bordered
+    boxes with more air between them is five boxes; five labels on a rule is a
+    legend, and it reads as the twin of the contents list opposite it.
+  */
+  @media (min-width: 96rem) {
+    .legend {
+      position: absolute; top: 0; right: calc(100% + var(--space-4));
+      width: 11rem; margin: 0;
+      /*
+        --space-5, not --space-4. Taking the boxes off the labels made each
+        one shorter, so the first attempt at "space these out" came back a
+        tighter list than the one being complained about: the pitch went from
+        35px to 44px while the whole group got SHORTER. At 2.5rem the pitch is
+        60px and the five of them stand down the side of the photograph
+        instead of huddling at the top of it.
+      */
+      display: grid; gap: var(--space-5);
+      border-right: 1px solid var(--color-line);
+    }
+    /*
+      The list item has to stretch AND the button has to fill it. A button is
+      inline-block, so on its own it shrink-wraps its text and then
+      `text-align: right` has nothing to align against - the labels came out
+      ragged on the left and the gold segment marked the end of the words
+      instead of sitting on the rule.
+    */
+    .legend li { display: grid; }
+    .legend button {
+      width: 100%; text-align: right; background: none;
+      border: 0; border-radius: 0; padding: 0;
+      border-right: 1px solid transparent;
+      padding-inline-end: var(--space-3); margin-inline-end: -1px;
+    }
+    .legend button[aria-expanded='true'] { border-right-color: var(--color-gold); }
+    .pin-note { position: relative; }
+  }
+
+  /* ---- body ---- */
+
+  /*
+    The lead is one step up the scale and the only paragraph that is. A reader
+    deciding whether to stay reads exactly this one, and a page of six thousand
+    words with no entrance is a page nobody enters.
+  */
+  .lead {
+    font-size: var(--text-md); line-height: 1.5;
+    max-width: 54ch;
+  }
+
+  .piece { display: grid; gap: var(--space-6); }
+  .piece section { display: grid; gap: var(--space-3); scroll-margin-top: var(--space-5); }
+  /*
+    No max-width on the paragraph: the column IS the measure. Carrying a 70ch
+    cap inside a 44rem track sets the prose narrower than the figures and the
+    rule above it, and a body column that does not line up with the things
+    bracketing it is the thing that makes a page look assembled rather than set.
+
+    Leading is 1.75, up from the site's 1.65. Cloudflare runs 16/28, and that
+    loose setting is doing more work in the blog look than any other single
+    value - it is what turns a wall of text into something that reads long.
+  */
+    SCOPED to `section` on 2026-11-26. It was `.piece p`, which is one element
+    more specific than `.lead` and `.standfirst` and was quietly beating both
+    of them: the lead has been 17px since it was written, in spite of the
+    comment above it saying it is the one paragraph a step up the scale, and
+    the standfirst was 17px too. Found while measuring why a 20px sentence was
+    fitting on a line it should not have. The body paragraphs this rule is
+    actually for all live inside a section, so naming that is both narrower
+    and truer.
+  */
+  .piece section p { font-size: var(--text-base); line-height: 1.75; }
+
+  h2 {
+    font-size: clamp(var(--text-lg), 2.6vw, 2.37rem);
+    font-variation-settings: 'wdth' 115;
+    line-height: 1.15;
+    text-wrap: balance;
+    position: relative;
+  }
+
+  /*
+    The anchor in the margin. Outside the measure so it never shifts a heading,
+    invisible until the heading is hovered, which keeps a column of # marks off
+    the page while you are reading it.
+  */
+  .hook {
+    position: absolute; right: 100%; margin-right: 0.4ch;
+    color: var(--color-gold); text-decoration: none;
+    opacity: 0; transition: opacity var(--dur-fast) var(--ease-out);
+  }
+  h2:hover .hook, .hook:focus-visible { opacity: 1; }
+
+  /* ---- timeline ----
+
+    Unchanged from the panel, because it was already right: a vertical spine
+    with a fixed date column, so every label starts at the same x and the rule
+    between the dots reads as elapsed time.
+  */
+  .timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); position: relative; }
+  .timeline::before {
+    content: ''; position: absolute;
+    left: 5px; top: 0.45em; bottom: 0.6em;
+    width: 1px; background: color-mix(in srgb, var(--color-text) 14%, transparent);
+  }
+  .stop {
+    display: grid; grid-template-columns: 11px 4.5rem minmax(0, 1fr);
+    align-items: baseline; column-gap: var(--space-3); position: relative;
+  }
+  .dot {
+    width: 11px; height: 11px; border-radius: 999px;
+    align-self: start; margin-top: 0.3em;
+    background: var(--color-bg);
+    border: 2px solid color-mix(in srgb, var(--color-text) 30%, transparent);
+  }
+  .stop.last .dot { border-color: var(--color-gold); background: var(--color-gold); }
+  .said { display: grid; gap: 0.2rem; }
+  .when { font-size: var(--text-xs); color: var(--color-gold); letter-spacing: 0.04em; white-space: nowrap; }
+  .what { font-weight: 600; font-size: var(--text-md); line-height: 1.2; }
+  .note { font-size: var(--text-sm); color: var(--color-muted); line-height: 1.55; max-width: 54ch; }
+
+  /* ---- printed parts ---- */
+
+  .files { list-style: none; margin: 0; padding: 0; display: grid; }
+  .files li {
+    display: flex; align-items: baseline; gap: var(--space-3);
+    padding-block: 0.55rem; font-size: var(--text-sm);
+    border-top: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+  .files li:first-child { border-top: 0; }
+  .t { flex: 1; min-width: 0; }
+  .dl { font-size: var(--text-xs); color: var(--color-gold); text-decoration: none; white-space: nowrap; }
+  .dl:hover { text-decoration: underline; }
+  .dl.placeholder { color: var(--color-muted); }
+
+  /* ---- the rail ----
+
+    The one from Article.astro, unchanged apart from its heading. Sticky at the
+    top of the viewport, a hairline down its left edge, and the gold mark
+    against whichever section you are actually in.
+  */
+  .rail { position: sticky; top: var(--space-4); display: grid; gap: var(--space-3); }
+  .rail-title {
+    font-size: var(--text-xs); color: var(--color-muted);
+    text-transform: uppercase; letter-spacing: 0.1em;
+  }
+  .rail nav { display: flex; flex-direction: column; gap: var(--space-2); border-left: 1px solid var(--color-line); }
+  .rail a {
+    color: var(--color-muted); text-decoration: none; font-size: var(--text-sm);
+    line-height: 1.35;
+    padding-inline-start: var(--space-3); margin-inline-start: -1px;
+    border-left: 1px solid transparent;
+    transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  }
+  .rail a:hover { color: var(--color-text); }
+  .rail a[data-active] { color: var(--color-text); border-left-color: var(--color-gold); }
+
+  /*
+    Below this there is no room for a rail beside a reading column, so the rail
+    goes and the column takes the width. Desktop is the target; this is here so
+    a narrow window degrades rather than breaks.
+  */
+  @media (max-width: 64rem) {
+    .shell { grid-template-columns: minmax(0, 1fr); }
+    .rail { display: none; }
+  }
+  @media (max-width: 40rem) {
+    .stop { grid-template-columns: 11px minmax(0, 1fr); row-gap: 0.15rem; }
+    .when, .said { grid-column: 2; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .copy, .hook, .rail a { transition: none; }
+  }
+  /*
+    The hardware table. Rules between rows and nothing else - no zebra, no
+    box around it. A boxed table on a page of prose reads as a widget that
+    arrived from somewhere else.
+
+    Prices are right-aligned with tabular figures so the column scans as a
+    column. They are NOT monospaced: mono is for code on this site.
+  */
+  .tablefig { margin: var(--space-5) 0; }
+  .tablefig table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  .tablefig th,
+  .tablefig td {
+    text-align: left;
+    padding: var(--space-3) var(--space-3) var(--space-3) 0;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: baseline;
+  }
+  .tablefig thead th {
+    font-size: var(--text-xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    font-weight: 500;
+    padding-bottom: var(--space-2);
+  }
+  .tablefig tbody th { font-weight: 500; color: var(--color-text); }
+  .tablefig td { color: var(--color-muted); }
+  .tablefig .num {
+    text-align: right;
+    padding-right: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text);
+  }
+  .tablefig tbody tr:last-child th,
+  .tablefig tbody tr:last-child td { border-bottom: none; }
+  .tablefig figcaption {
+    margin-top: var(--space-3);
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+  }
+
+  /*
+    The handoff. One destination, so it is a single block rather than a row of
+    cards, and the whole thing is the link - a reader who has got this far
+    should not have to aim at four words.
+  */
+  /*
+    The section's own exit. Quieter than .handoff on purpose: no box, no
+    background, just the gold the rest of the page uses for a link, so the
+    reader's eye reaches the real handoff at the foot of the page without
+    having passed something that looked like it first.
+  */
+  .seealso {
+    margin: var(--space-5) 0 0;
+    font-size: var(--text-sm);
+  }
+  .seealso a {
+    color: var(--color-gold);
+    text-decoration: none;
+    border-bottom: 1px solid var(--color-gold-soft);
+  }
+  .seealso a span {
+    display: inline-block;
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  .seealso a:hover span {
+    transform: translateX(3px);
+  }
+
+  .handoff {
+    display: block;
+    margin: var(--space-6) 0 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    text-decoration: none;
+    color: inherit;
+    transition: border-color var(--dur-fast) var(--ease-out),
+                background var(--dur-fast) var(--ease-out);
+  }
+  .handoff:hover,
+  .handoff:focus-visible { border-color: var(--color-gold); background: var(--color-gold-soft); }
+  .handoff p { margin: 0; }
+  .handoff .go {
+    display: inline-block;
+    margin-top: var(--space-3);
+    color: var(--color-gold);
+    font-size: var(--text-sm);
+  }
+  .handoff:hover .go span { padding-left: var(--space-1); }
+  .handoff .go span { transition: padding-left var(--dur-fast) var(--ease-out); }
+
+  @media (max-width: 40rem) {
+    .tablefig table { font-size: var(--text-xs); }
+    .tablefig th, .tablefig td { padding: var(--space-2) var(--space-2) var(--space-2) 0; }
+  }
+</style>

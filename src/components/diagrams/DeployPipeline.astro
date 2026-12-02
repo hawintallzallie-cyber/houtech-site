@@ -1,0 +1,184 @@
+---
+/*
+  The deployment pipeline: everything is automatic up to staging, and nothing
+  is automatic after it.
+
+  Content is taken from the repo's three workflows and from
+  `Projects/Discord Server as Code.md`. The diagram exists because that one
+  sentence is the whole safety argument of the project, and it is the sentence
+  the prose takes four lines to make - a reader can see where the gold step is
+  faster than they can read why it is there.
+
+  INLINE rather than an <img src="*.svg">, for the same two reasons as
+  VlanMap.astro: an external SVG cannot see the page's custom properties, so
+  its colours would drift from tokens.css, and it does not inherit the
+  document's web fonts, so it would read as a foreign object dropped on the
+  page. Photographs stay in /public; drawings live here.
+
+  Nothing in here is scrubbed, because there is nothing to scrub: no account
+  names, no organisation, no guild IDs. The one secret the project has - the
+  bot token - is named as a thing the pipeline holds, which is the point being
+  made about it.
+*/
+
+/*
+  The automatic half, declared rather than drawn. Adding a job is a line here.
+  `note` is the one thing each stage actually does, because a box that says
+  only "validate" is a box that could mean anything.
+*/
+const stages = [
+  { name: 'Pull request', note: 'A branch, opened' },
+  { name: 'Validate', note: 'fmt, tflint, and terraform validate in all three directories' },
+  { name: 'Plan', note: 'Both environments, posted back as comments on the pull request' },
+  { name: 'Apply: staging', note: 'On merge to main, with no further approval' },
+];
+
+/* Geometry in one place, so the arrows cannot drift from the boxes. */
+const BOX_W = 210;
+const BOX_H = 132;
+const GAP = 40;
+const ROW_Y = 54;
+const PROD_Y = 300;
+const PROD_X = 750;
+
+const placed = stages.map((s, i) => ({ ...s, x: i * (BOX_W + GAP) }));
+---
+
+<figure class="map">
+  <svg viewBox="0 0 960 450" role="img"
+       aria-labelledby="pipeline-title pipeline-desc">
+    <title id="pipeline-title">The deployment pipeline</title>
+    <desc id="pipeline-desc">
+      A pull request runs validation and then plans both environments, posting
+      the plans back as comments. Merging to main applies the staging server
+      automatically. The production server is applied only by a manually
+      dispatched run, which the operator has to start and confirm by typing
+      APPLY.
+    </desc>
+
+    {/* ---- the automatic half ---- */}
+    {placed.map((s, i) => (
+      <>
+        {i > 0 && (
+          <line class="flow" x1={s.x - GAP} y1={ROW_Y + BOX_H / 2}
+                x2={s.x - 6} y2={ROW_Y + BOX_H / 2} marker-end="url(#tip)" />
+        )}
+        <g class="node">
+          <rect x={s.x} y={ROW_Y} width={BOX_W} height={BOX_H} rx="10" />
+          <text x={s.x + 18} y={ROW_Y + 34} class="t-name">{s.name}</text>
+          {/*
+            Wrapped by hand into two lines rather than with foreignObject,
+            which does not render in every SVG context and would bring the
+            document's full CSS cascade into the drawing with it.
+          */}
+          <text x={s.x + 18} y={ROW_Y + 66} class="t-note">
+            {s.note.split(' ').reduce((acc: string[][], w) => {
+              const last = acc[acc.length - 1];
+              if (last.join(' ').length + w.length > 24) acc.push([w]);
+              else last.push(w);
+              return acc;
+            }, [[]] as string[][]).map((line, j) => (
+              <tspan x={s.x + 18} dy={j === 0 ? 0 : 20}>{line.join(' ')}</tspan>
+            ))}
+          </text>
+        </g>
+      </>
+    ))}
+
+    {/*
+      The label over the automatic run. A line of text rather than a fifth
+      box: it describes the four boxes under it, it is not another step.
+    */}
+    <text x="0" y="28" class="t-span">no one has to approve any of this</text>
+
+    {/* ---- the gate ---- */}
+    <line class="gate-line" x1={PROD_X + BOX_W / 2} y1={ROW_Y + BOX_H}
+          x2={PROD_X + BOX_W / 2} y2={PROD_Y - 6} marker-end="url(#tip-gold)" />
+    <text x={PROD_X + BOX_W / 2 - 16} y={PROD_Y - 60} class="t-gate" text-anchor="end">
+      <tspan x={PROD_X + BOX_W / 2 - 16}>manually</tspan>
+      <tspan x={PROD_X + BOX_W / 2 - 16} dy="18">dispatched,</tspan>
+      <tspan x={PROD_X + BOX_W / 2 - 16} dy="18">confirmed by</tspan>
+      <tspan x={PROD_X + BOX_W / 2 - 16} dy="18">typing APPLY</tspan>
+    </text>
+
+    <g class="node gated">
+      <rect x={PROD_X} y={PROD_Y} width={BOX_W} height={BOX_H - 24} rx="10" />
+      <rect x={PROD_X} y={PROD_Y} width="3" height={BOX_H - 24} rx="1.5" class="gate-edge" />
+      <text x={PROD_X + 18} y={PROD_Y + 34} class="t-name gold">Apply: production</text>
+      <text x={PROD_X + 18} y={PROD_Y + 66} class="t-note">
+        <tspan x={PROD_X + 18}>The live server. Never</tspan>
+        <tspan x={PROD_X + 18} dy="20">reached by a merge.</tspan>
+      </text>
+    </g>
+
+    <defs>
+      <marker id="tip" viewBox="0 0 8 8" refX="7" refY="4"
+              markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 0 L8 4 L0 8 z" class="tip" />
+      </marker>
+      <marker id="tip-gold" viewBox="0 0 8 8" refX="7" refY="4"
+              markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 0 L8 4 L0 8 z" class="tip-gold" />
+      </marker>
+    </defs>
+  </svg>
+
+  <figcaption>
+    <strong>Staging is automatic; production is not.</strong>{' '}
+    The same plan runs against both servers on every pull request, so the
+    difference between them is visible before anything is applied &mdash; and
+    the only way to reach the live server is for a person to start the run and
+    type the word.
+  </figcaption>
+</figure>
+
+<style>
+  .map { margin: var(--space-4) 0; display: grid; gap: var(--space-3); }
+
+  svg {
+    width: 100%; height: auto; display: block;
+    /* Inherited, which is the reason this is inline. */
+    font-family: var(--font-body);
+    overflow: visible;
+  }
+
+  .node rect {
+    fill: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    stroke: color-mix(in srgb, var(--color-text) 16%, transparent);
+    stroke-width: 1;
+  }
+  .gated rect { fill: color-mix(in srgb, var(--color-surface) 92%, transparent); }
+  .gate-edge { fill: var(--color-gold); stroke: none; }
+
+  .flow { stroke: color-mix(in srgb, var(--color-text) 30%, transparent); stroke-width: 1.5; }
+  .tip { fill: color-mix(in srgb, var(--color-text) 30%, transparent); }
+
+  /* The gate is the only gold thing in the drawing, because it is the only
+     decision in it. Dashed because it is the one edge that does not traverse
+     on its own. */
+  .gate-line {
+    stroke: var(--color-gold); stroke-width: 1.5; stroke-dasharray: 6 5;
+  }
+  .tip-gold { fill: var(--color-gold); }
+
+  /* Sizes in user units, not rem: the SVG scales with the column, so a rem
+     here would grow while the drawing around it stayed put. */
+  text { fill: var(--color-text); }
+  .t-name { font-size: 17px; font-weight: 600; }
+  .t-name.gold { fill: var(--color-gold); }
+  .t-note { font-size: 14px; fill: var(--color-muted); }
+  .t-span {
+    font-size: 13px; fill: var(--color-muted);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .t-gate {
+    font-size: 13px; fill: var(--color-gold);
+    letter-spacing: 0.04em;
+  }
+
+  figcaption {
+    font-size: var(--text-xs); color: var(--color-muted);
+    line-height: 1.55; max-width: 60ch;
+  }
+  figcaption strong { color: var(--color-text); font-weight: 600; }
+</style>

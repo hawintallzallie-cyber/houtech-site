@@ -1,0 +1,25 @@
+# Netlify caching.
+#
+# Astro content-hashes everything it emits into /_astro, so those files can be
+# cached for ever: a change produces a new filename. Nothing in /fonts or /img
+# is hashed - skyline.avif is skyline.avif after an edit - so they get a day of
+# hard caching plus a week of stale-while-revalidate instead of `immutable`.
+#
+# That combination is the honest one for a site still being designed. A repeat
+# visitor inside a day spends zero bytes; past that the browser serves the old
+# copy instantly and fetches the new one in the background, so a replaced photo
+# is live on the next page view rather than in a year. `immutable` here would
+# mean renaming a file every time it is re-exported, and that rule gets
+# forgotten exactly once.
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.ico
+  Cache-Control: public, max-age=604800

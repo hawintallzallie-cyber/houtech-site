@@ -1,0 +1,185 @@
+---
+/*
+  A room off a panel: /home-lab/built, /home-lab/problems, /home-lab/now,
+  /home-lab/parts.
+
+  These exist because the panel stopped being an article. The panel now asks
+  which of four things you came for; this is where the answer is written. A
+  section that points somewhere else (Section.href) gets no page here - the
+  card links straight out, and generating an empty page to redirect from would
+  be a second URL for one piece of writing.
+*/
+import Base from '../../layouts/Base.astro';
+import Wordmark from '../../components/Wordmark.astro';
+import { panels, type Panel, type Section, type FileLink } from '../../data/panels';
+
+export function getStaticPaths() {
+  const routes = [];
+
+  for (const panel of panels) {
+    if (panel.kind !== 'build') continue;
+
+    for (const section of panel.sections ?? []) {
+      if (section.href) continue;
+      routes.push({
+        params: { panel: panel.slug, section: section.id },
+        props: { panel, section, files: undefined },
+      });
+    }
+
+    if (panel.files?.length) {
+      routes.push({
+        params: { panel: panel.slug, section: 'parts' },
+        props: {
+          panel,
+          section: { id: 'parts', heading: 'Printed parts' },
+          files: panel.files,
+        },
+      });
+    }
+  }
+
+  return routes;
+}
+
+interface Props { panel: Panel; section: Section; files?: FileLink[] }
+const { panel, section, files } = Astro.props;
+---
+
+<Base title={`${section.heading} - ${panel.title} - HouTech`}
+      description={`${section.heading}, from ${panel.title}.`}>
+
+  <div class="skyline" aria-hidden="true"><div class="skyline-blur"></div></div>
+
+  <main class="room">
+
+    {/*
+      Two ways back, because there are two places a reader can have come from:
+      the panel, or a link straight to this URL. The panel is named rather than
+      called "back" so the second kind knows what is up there.
+    */}
+    <nav class="crumb">
+      <a class="home" href="/"><span aria-hidden="true">&larr;</span> <Wordmark still /></a>
+      <a class="up" href={`/${panel.slug}`}>{panel.title}</a>
+    </nav>
+
+    <article class="sheet">
+      <h1>{section.heading}</h1>
+
+      {/*
+        The parts page has no body of its own - `filesIntro` below IS its
+        opening paragraph - so it must not also print an empty-body
+        placeholder. Two paragraphs where one is a placeholder reads as a
+        bug, not as a prompt.
+      */}
+      {section.body?.length
+        ? section.body.map((para) => <p class="body">{para}</p>)
+        : !files && <p class="body placeholder">[placeholder: {section.heading.toLowerCase()} &mdash; your account, drawn from the vault notes]</p>}
+
+      {files && (
+        <>
+          {panel.filesIntro
+            ? <p class="body">{panel.filesIntro}</p>
+            : <p class="body placeholder">[placeholder: one line &mdash; why these had to be made rather than bought]</p>}
+          <ul class="files">
+            {files.map((f) => (
+              <li>
+                <span class="t">{f.label}</span>
+                {f.href
+                  ? <a class="dl" href={f.href} rel="noopener">Printables &rarr;</a>
+                  : <span class="dl placeholder">[Printables link]</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </article>
+
+  </main>
+</Base>
+
+<style>
+  :global(body:has(.room)) { background: var(--color-bg); }
+
+  .skyline {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    /*
+      The heaviest thing on the site, so it is negotiated rather than fixed.
+
+      AVIF first: this photograph is a night cityscape, which is the worst
+      case for JPEG (noise everywhere, no flat areas) and the best case for
+      AVIF. 640 KB becomes 187 KB with no visible difference, checked against
+      the original on screen - the veil and the edge blur above it hide far
+      more than the codec does. WebP is the fallback, and the bare url() on
+      the line below it is the fallback's fallback for anything that does not
+      understand image-set at all.
+    */
+    background: url('/img/skyline.webp') center / cover no-repeat;
+    background-image: image-set(
+      url('/img/skyline.avif') type('image/avif'),
+      url('/img/skyline.webp') type('image/webp'));
+  }
+  .skyline::after {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(44rem 26rem at 10% 0%, color-mix(in srgb, var(--color-gold) 10%, transparent), transparent 68%),
+      linear-gradient(180deg,
+        color-mix(in srgb, var(--color-bg) 72%, transparent) 0%,
+        color-mix(in srgb, var(--color-bg) 88%, transparent) 40%,
+        color-mix(in srgb, var(--color-bg) 96%, transparent) 100%);
+  }
+  .skyline-blur {
+    position: absolute; inset: 0;
+    --blur: 16px;
+    backdrop-filter: blur(var(--blur));
+    -webkit-backdrop-filter: blur(var(--blur));
+  }
+
+  .room {
+    position: relative; z-index: 1;
+    width: min(100%, 56rem);
+    margin-inline: auto;
+    padding: var(--space-3) var(--gutter) var(--space-6);
+    display: grid; gap: var(--space-4); align-content: start;
+  }
+
+  .crumb { display: flex; align-items: center; gap: var(--space-3); }
+  .crumb a { text-decoration: none; color: var(--color-muted); font-size: 1.1rem; }
+  .crumb a:hover { color: var(--color-text); }
+  .crumb .home { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .crumb .up { font-size: var(--text-sm); }
+  .crumb .up::before { content: '/'; margin-right: var(--space-3); opacity: 0.4; }
+
+  .sheet {
+    border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
+    border-radius: var(--radius-lg);
+    background: #0b0b0e;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.42);
+    padding: var(--space-4);
+    display: grid; gap: var(--space-3);
+  }
+  h1 {
+    font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+    font-variation-settings: 'wdth' 118;
+    line-height: 1.06;
+  }
+  .body { font-size: var(--text-base); line-height: 1.65; max-width: 68ch; }
+  /*
+    The opening paragraph is set one step up the scale. Not decoration: these
+    sections are now four or five paragraphs long, and a reader deciding
+    whether to stay reads the first one. A lead gives them somewhere to land.
+  */
+  .body:first-of-type { font-size: var(--text-md); line-height: 1.5; max-width: 58ch; }
+
+  .files { list-style: none; margin: 0; padding: 0; display: grid; }
+  .files li {
+    display: flex; align-items: baseline; gap: var(--space-3);
+    padding-block: 0.55rem; font-size: var(--text-sm);
+    border-top: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+  .files li:first-child { border-top: 0; }
+  .t { flex: 1; min-width: 0; }
+  .dl { font-size: var(--text-xs); color: var(--color-gold); text-decoration: none; white-space: nowrap; }
+  .dl:hover { text-decoration: underline; }
+  .dl.placeholder { color: var(--color-muted); }
+</style>

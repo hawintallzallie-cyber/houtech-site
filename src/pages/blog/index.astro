@@ -1,16 +1,59 @@
 ---
+/*
+  Library home. A short hero, then one band per collection showing the first
+  few entries and a link to the rest. Empty collections are not rendered -
+  an empty shelf is not information.
+*/
 import Library from '../../layouts/Library.astro';
-import { caseStudies, caseUrl } from '../../data/library';
+import EntryCard from '../../components/EntryCard.astro';
+import { collections, type Collection } from '../../data/library';
+
+const order: Collection[] = ['case-study', 'lesson', 'documentation', 'material', 'post'];
+const bands = order
+  .map((key) => ({ key, ...collections[key] }))
+  .filter((b) => b.entries.length > 0);
 ---
-<Library title="HouTech: Case Studies">
-  <ul>
-    {caseStudies.map((c) => <li><a href={caseUrl(c.slug)}>{c.title}</a></li>)}
-  </ul>
+
+<Library title="HouTech: Library" wide>
+  <section class="hero">
+    <h1 data-split>Library</h1>
+    <p class="lead placeholder" data-rise>[placeholder: two or three lines, in your words &mdash; what this collection is and who it is for]</p>
+  </section>
+
+  {bands.map((b) => (
+    <section class="band">
+      <div class="band-head" data-rise>
+        <h2>{b.label}</h2>
+        <a href={b.href}>All {b.entries.length}&nbsp;&rarr;</a>
+      </div>
+      <div class="grid">
+        {b.entries.slice(0, 3).map((e) => <EntryCard entry={e} />)}
+      </div>
+    </section>
+  ))}
 </Library>
 
 <style>
-  ul { list-style: none; margin: 0; padding: 0; }
-  li { padding-block: var(--space-3); border-bottom: 1px solid var(--color-line); }
-  a { color: inherit; text-decoration: none; }
-  a:hover { color: var(--color-gold); }
+  .hero { padding-block: var(--space-6) var(--space-7); max-width: 40rem; }
+  h1 { font-size: var(--text-hero); margin-bottom: var(--space-4); }
+  .lead { font-size: var(--text-lg); line-height: 1.45; }
+
+  .band { padding-block: var(--space-5); }
+  .band + .band { border-top: 1px solid var(--color-line); }
+
+  .band-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: var(--space-4); margin-bottom: var(--space-4);
+  }
+  h2 { font-size: var(--text-lg); }
+  .band-head a {
+    color: var(--color-muted); text-decoration: none; font-size: var(--text-sm);
+    white-space: nowrap; transition: color var(--dur-fast) var(--ease-out);
+  }
+  .band-head a:hover { color: var(--color-gold); }
+
+  .grid {
+    display: grid; gap: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  }
 </style>

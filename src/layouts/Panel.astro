@@ -1,0 +1,615 @@
+---
+/*
+  The room behind a door.
+
+  One shell renders both panel shapes, because the parts they share - the way
+  you get back, the header, the brief, the figure - are exactly the parts a
+  reader should not have to relearn between panels. Only the middle differs:
+  a timeline and three sections for a build, a list for a reference.
+
+  Why this is a real page and not a modal: someone arriving from a resume
+  should be able to land on houtech.com/ai-cyber-range and be INSIDE the room,
+  not on the board hunting for the right box. The pop-open feel comes from a
+  view transition on the tile, which costs nothing and degrades to a plain
+  page load.
+*/
+import Base from './Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+import Icon from '../components/Icon.astro';
+import type { Panel } from '../data/panels';
+
+interface Props { panel: Panel }
+const { panel } = Astro.props;
+const isBuild = panel.kind === 'build';
+
+/*
+  The spokes, in the order a reader meets them going clockwise from the top
+  right: built, problems, now, then the parts as the extra that is not part of
+  the story. `place` is the corner, and the corner is what the CSS positions -
+  so the arrangement is declared here, once, instead of being inferred from
+  nth-child further down.
+*/
+const spokes = isBuild
+  ? [
+      ...(panel.sections ?? []).map((s) => ({
+        href: s.href ?? `/${panel.slug}/${s.id}`,
+        heading: s.heading,
+        teaser: s.teaser,
+        away: !!s.href,
+      })),
+      ...(panel.files?.length
+        ? [{ href: `/${panel.slug}/parts`, heading: 'Printed parts',
+             teaser: undefined as string | undefined, away: false }]
+        : []),
+    ].slice(0, 4)
+  : [];
+
+/*
+  Split down the middle rather than placed at four corners.
+
+  The corner version was built when the timeline ran across the page, so the
+  hub was wide and short and the only free space was at its corners. The
+  timeline now runs DOWN, which makes the hub tall and narrow, and two columns
+  of cards either side of it is the shape that fits - the first half of the
+  story on the left, the rest on the right, both read top to bottom like
+  everything else on the page.
+*/
+const half = Math.ceil(spokes.length / 2);
+const flanks = [spokes.slice(0, half), spokes.slice(half)] as const;
+
+/*
+  Reference items, bucketed by `group` and kept in the order they were
+  declared - a Map preserves insertion order, so the data file decides which
+  block comes first rather than an alphabetical sort deciding for it.
+
+  Items with no group fall into "Walkthroughs", which is what this heading
+  said when there was only ever one block.
+*/
+const itemGroups: [string, NonNullable<Panel['items']>][] = (() => {
+  const buckets = new Map<string, NonNullable<Panel['items']>>();
+  for (const it of panel.items ?? []) {
+    const key = it.group ?? 'Walkthroughs';
+    (buckets.get(key) ?? buckets.set(key, []).get(key)!).push(it);
+  }
+  return [...buckets];
+})();
+
+/*
+  A build panel keeps its empty figure slot: the render is a thing that will
+  exist, and an empty frame on the page is the reminder to make it.
+
+  A reference panel has nothing to render - it is a list of writing - so an
+  empty "render" box there is just a hole the reader has to look at, and the
+  brief takes the whole width instead.
+*/
+const showFigure = isBuild || !!panel.figure?.src;
+---
+
+<Base title={`${panel.title} - HouTech`} description={`${panel.title}, by Michael Daly.`}>
+
+  <div class="skyline" aria-hidden="true"><div class="skyline-blur"></div></div>
+
+  {/*
+    The name is what makes the tile on the board expand into this page, and it
+    is also what put black slabs on screen when moving between this panel and
+    one of its own sections. See the script at the bottom: the name is stripped
+    for those navigations and put back afterwards, which is why it is recorded
+    in data-vt as well as set as a style.
+  */}
+  <main class="panel" data-slug={panel.slug} data-vt={`door-${panel.slug}`}
+        style={`view-transition-name: door-${panel.slug}`}>
+
+    <nav class="crumb">
+      <a href="/" class="back"><span aria-hidden="true">&larr;</span> <Wordmark still /></a>
+    </nav>
+
+    <header class="head">
+      <h1>{panel.title}</h1>
+      {panel.tagline
+        ? <p class="tagline">{panel.tagline}</p>
+        : <p class="tagline placeholder">[placeholder: one line - what this is, in your words]</p>}
+      {panel.facts && (
+        <ul class="facts">{panel.facts.map((f) => <li>{f.label}</li>)}</ul>
+      )}
+    </header>
+
+    {/*
+      Brief and figure, at the FULL width of the panel and above everything
+      else. They used to live inside the hub, in the middle column, which on
+      a wide screen made a five-word-per-line ribbon of a paragraph that is
+      meant to be the first thing anyone reads. Prose gets the width; the
+      diagram below it gets the structure.
+    */}
+    <section class:list={['top', { lone: !showFigure }]}>
+      <div class="brief">
+        {panel.brief
+          ? <p>{panel.brief}</p>
+          : <p class="placeholder">[placeholder: three lines &mdash; what it is, why it exists, what it proves]</p>}
+      </div>
+
+      {showFigure && <figure class="figure">
+        {panel.figure?.src
+          ? (panel.figure.fallback
+              ? <picture>
+                  <source srcset={panel.figure.src} type="image/avif" />
+                  <img src={panel.figure.fallback} alt={panel.figure.caption ?? ''}
+                       loading="lazy" decoding="async" />
+                </picture>
+              : <img src={panel.figure.src} alt={panel.figure.caption ?? ''}
+                     loading="lazy" decoding="async" />)
+          : <div class="figure-empty" aria-hidden="true"><span>render</span></div>}
+        {panel.figure?.caption
+          ? <figcaption>{panel.figure.caption}</figcaption>
+          : <figcaption class="placeholder">[placeholder: caption]</figcaption>}
+      </figure>}
+    </section>
+
+    {/*
+      The constellation: a vertical timeline with the sections flanking it.
+
+      Down rather than across. Six stops sharing one row gave every note a
+      column about four words wide, and the dates stopped reading as a
+      sequence and started reading as a table. A spine reads as time passing
+      and gives each note a whole line.
+    */}
+    <div class:list={['constellation', { spoked: spokes.length > 0 }]}>
+
+    <div class="hero">
+
+    {isBuild && panel.timeline && (
+      <ol class="timeline">
+        {panel.timeline.map((m, i) => (
+          <li class:list={['stop', { last: i === panel.timeline!.length - 1 }]}>
+            <span class="dot" aria-hidden="true"></span>
+            <span class="when">{m.date}</span>
+            <div class="said">
+              <span class="what">{m.label}</span>
+              {m.note
+                ? <span class="note">{m.note}</span>
+                : <span class="note placeholder">[placeholder: one line]</span>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    )}
+
+    </div>
+
+    {/*
+      The spokes. Each is a whole card that is a link, not a card with a link
+      in it - the target is the card, so there is nothing to aim at.
+    */}
+    {flanks.map((group, side) => (
+      <div class:list={['flank', side === 0 ? 'left' : 'right']}>
+        {group.map((s) => (
+          <a class="spoke" href={s.href}>
+            <h2>{s.heading} <Icon name="arrow_forward" class="arrow" /></h2>
+            {s.teaser
+              ? <p>{s.teaser}</p>
+              : <p class="placeholder">[placeholder: one line &mdash; what is through here]</p>}
+          </a>
+        ))}
+      </div>
+    ))}
+
+    </div>
+
+    {!isBuild && panel.items && (
+      <div class="sections">
+        {itemGroups.map(([heading, items]) => (
+          <section class="block">
+            <h2>{heading}</h2>
+            <ul class="items">
+              {items.map((it) => (
+                <li>
+                  {it.href
+                    ? <a href={it.href}><span class="t">{it.title}</span><span class="go" aria-hidden="true">&rarr;</span></a>
+                    : <span class="t unlinked">{it.title} <span class="placeholder">[not published yet]</span></span>}
+                  {it.summary && <span class="s">{it.summary}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    )}
+
+  </main>
+</Base>
+
+<style>
+  /* The backdrop is the board's, so a panel feels like the same room lit
+     differently rather than a different site. */
+  :global(body:has(.panel)) { background: var(--color-bg); }
+
+  .skyline {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    /*
+      The heaviest thing on the site, so it is negotiated rather than fixed.
+
+      AVIF first: this photograph is a night cityscape, which is the worst
+      case for JPEG (noise everywhere, no flat areas) and the best case for
+      AVIF. 640 KB becomes 187 KB with no visible difference, checked against
+      the original on screen - the veil and the edge blur above it hide far
+      more than the codec does. WebP is the fallback, and the bare url() on
+      the line below it is the fallback's fallback for anything that does not
+      understand image-set at all.
+    */
+    background: url('/img/skyline.webp') center / cover no-repeat;
+    background-image: image-set(
+      url('/img/skyline.avif') type('image/avif'),
+      url('/img/skyline.webp') type('image/webp'));
+  }
+  .skyline::after {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(44rem 26rem at 10% 0%, color-mix(in srgb, var(--color-gold) 10%, transparent), transparent 68%),
+      linear-gradient(180deg,
+        color-mix(in srgb, var(--color-bg) 72%, transparent) 0%,
+        color-mix(in srgb, var(--color-bg) 88%, transparent) 40%,
+        color-mix(in srgb, var(--color-bg) 96%, transparent) 100%);
+  }
+  .skyline-blur {
+    position: absolute; inset: 0;
+    --transition-length: 170px; --blur: 16px;
+    backdrop-filter: blur(var(--blur));
+    -webkit-backdrop-filter: blur(var(--blur));
+    --r: var(--transition-length);
+    --fill-gradient: black, black 0px,
+      transparent var(--transition-length),
+      transparent calc(100% - var(--transition-length)),
+      black 100%;
+    -webkit-mask-image: linear-gradient(to right, var(--fill-gradient)), linear-gradient(to bottom, var(--fill-gradient));
+    mask-image: linear-gradient(to right, var(--fill-gradient)), linear-gradient(to bottom, var(--fill-gradient));
+    -webkit-mask-size: 100% calc(100% - var(--r) * 2), calc(100% - var(--r) * 2) 100%;
+    mask-size: 100% calc(100% - var(--r) * 2), calc(100% - var(--r) * 2) 100%;
+    -webkit-mask-position: 0 var(--r), var(--r) 0;
+    mask-position: 0 var(--r), var(--r) 0;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  }
+
+  /*
+    A reference panel is a column of reading and stays at a reading width. A
+    spoked panel is a layout and needs room on both sides of the hub, so it
+    gets more. Browsers without :has simply keep the narrower width, which
+    stacks rather than breaks.
+  */
+  /*
+    96rem, raised from 84 on 2026-11-24 after seeing it on a 3398px display:
+    the panel was a 40%-wide island in the middle of the photograph. The
+    extra width goes to the flanks and the gaps, not to the prose - every
+    paragraph on this page carries its own max-width in ch, so the lines stay
+    the same length and only the arrangement breathes.
+  */
+  .panel:has(.spoked) { width: min(100%, 96rem); }
+
+  .panel {
+    position: relative; z-index: 1;
+    width: min(100%, 68rem);
+    margin-inline: auto;
+    padding: var(--space-3) var(--gutter) var(--space-6);
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+  }
+
+  .crumb a {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    font-size: 1.1rem; text-decoration: none; color: var(--color-muted);
+  }
+  .crumb a:hover { color: var(--color-text); }
+
+  /*
+    The AI Cyber Range keeps the technical face on its own page too, so the
+    door and the room behind it are recognisably the same project. Every
+    other panel is set in the display face like the rest of the site.
+  */
+  .panel[data-slug='ai-cyber-range'] h1,
+  .panel[data-slug='ai-cyber-range'] h2 {
+    font-family: var(--font-tech);
+    font-weight: 800;
+  }
+
+  .head { display: grid; gap: var(--space-2); }
+  h1 {
+    font-size: clamp(2.1rem, 4.4vw, 3.2rem);
+    font-variation-settings: 'wdth' 120;
+    line-height: 1.05;
+  }
+  .tagline { font-size: var(--text-lg); color: var(--color-muted); max-width: 44ch; }
+  .facts {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-wrap: wrap; gap: var(--space-3);
+    font-size: var(--text-sm); color: var(--color-muted);
+  }
+  .facts li { display: flex; align-items: center; gap: var(--space-3); }
+  .facts li + li::before {
+    content: ''; width: 3px; height: 3px; border-radius: 999px;
+    background: var(--color-gold); margin-right: var(--space-3);
+  }
+
+  /* ---- timeline ----
+
+    A vertical spine, not a row.
+
+    Across the page, six stops shared one line and each note got a column
+    about four words wide; the dates stopped reading as a sequence and started
+    reading as a table header. Down the page, every note gets a full line, the
+    rule between the dots reads as elapsed time, and adding a seventh
+    milestone costs nothing instead of squeezing the other six.
+
+    Three tracks per stop: the dot, the date, then the words. The date is a
+    fixed column so every label starts at the same x - a ragged left edge down
+    a timeline is the thing that makes one look like a list of notes.
+  */
+  .timeline {
+    list-style: none; margin: 0; padding: 0;
+    display: grid;
+    gap: var(--space-4);
+    position: relative;
+  }
+  .timeline::before {
+    content: ''; position: absolute;
+    left: 5px; top: 0.45em; bottom: 0.6em;
+    width: 1px; background: color-mix(in srgb, var(--color-text) 14%, transparent);
+  }
+  .stop {
+    display: grid;
+    grid-template-columns: 11px 4.5rem minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--space-3);
+    position: relative;
+  }
+  .dot {
+    width: 11px; height: 11px; border-radius: 999px;
+    align-self: start; margin-top: 0.3em;
+    background: var(--color-bg);
+    border: 2px solid color-mix(in srgb, var(--color-text) 30%, transparent);
+  }
+  .stop.last .dot { border-color: var(--color-gold); background: var(--color-gold); }
+  .said { display: grid; gap: 0.2rem; }
+  .when {
+    font-size: var(--text-xs); color: var(--color-gold);
+    letter-spacing: 0.04em; white-space: nowrap;
+  }
+  .what { font-weight: 600; font-size: var(--text-md); line-height: 1.2; }
+  .note { font-size: var(--text-sm); color: var(--color-muted); line-height: 1.55; max-width: 54ch; }
+
+  /* ---- brief + figure ----
+
+    Words : picture = phi : 1, reversed on 2026-11-24. The render used to take
+    the larger share, which was right when the brief was three lines in the
+    middle of the hub and wrong now that it is the opening paragraph at full
+    width. The thing a visitor reads first gets the bigger half.
+  */
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+    padding-top: var(--space-3);
+  }
+  /* No figure beside it, so the brief is the row rather than a third of one. */
+  .top.lone { grid-template-columns: minmax(0, 1fr); }
+  .brief p { font-size: var(--text-lg); line-height: 1.5; max-width: 54ch; }
+  .top.lone .brief p { font-size: var(--text-md); line-height: 1.5; max-width: 62ch; }
+  .figure { margin: 0; display: grid; gap: var(--space-2); }
+  .figure img { width: 100%; border-radius: var(--radius-lg); display: block; }
+  /*
+    16:10 and capped. An empty 4:3 frame in the wider column was taller than
+    the paragraph beside it, so the loudest thing on the page was a box with
+    the word "render" in it. A placeholder should be visible enough to nag
+    and quiet enough not to win.
+  */
+  .figure-empty {
+    aspect-ratio: 16 / 10; max-height: 20rem; border-radius: var(--radius-lg);
+    display: grid; place-items: center;
+    background: rgba(8, 8, 10, 0.72);
+    border: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
+    color: var(--color-muted); font-size: var(--text-sm);
+  }
+  figcaption { font-size: var(--text-xs); color: var(--color-muted); }
+
+  /*
+    ---- the constellation ----
+
+    The timeline is the hub and the sections sit at its corners, because the
+    panel is not an article: a visitor arrives wanting one of four different
+    things, and a stack makes three of them scroll past the one they came for.
+    Putting the four at the corners of the thing they all belong to says "pick
+    one" in a way a stack cannot.
+
+    Two columns of spokes around one wide middle, rather than literal
+    diagonals: a diagonal arrangement needs absolute positioning and breaks
+    the moment a heading wraps. This is the same reading - surrounded on both
+    sides - and it survives any content.
+  */
+  .constellation { display: grid; gap: var(--space-4); }
+  /*
+    Side : centre : side = 1 : phi^2 : 1. The hub is golden-squared against
+    each flank, which is the ratio that reads as "one big thing with
+    attendants" rather than as three columns - and it lands within a few
+    pixels of the 16rem flanks this was cut by eye, which is usually what
+    happens when the eye was right.
+  */
+  .constellation.spoked {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.618fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .constellation.spoked .hero { grid-column: 2; grid-row: 1; align-self: start; }
+  .flank.left { grid-column: 1; grid-row: 1; }
+  .flank.right { grid-column: 3; grid-row: 1; }
+  /*
+    The flanks are columns, not grid cells, so a card's height is its own
+    business and two cards of different lengths do not drag a row open
+    between them. space-between would push them to the ends of a spine that
+    is much taller than they are, and starting them at the top left a void
+    under each pair. Centred against the spine, the two cards sit opposite
+    the middle of the story and the whole arrangement balances.
+  */
+  .flank { display: grid; gap: var(--space-4); align-content: center; }
+
+  .spoke {
+    display: grid; gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
+    border-radius: var(--radius-lg);
+    background: #0b0b0e;
+    color: inherit; text-decoration: none;
+    position: relative;
+    transition: border-color var(--dur-fast) var(--ease-out),
+                transform var(--dur-fast) var(--ease-out);
+  }
+  /*
+    Inline flow, not flex: Science Gothic sets wider than Archivo did at the
+    same width value, so these headings wrap on a 16rem card - and a flex row
+    parks the arrow beside the whole wrapped block instead of after the last
+    word. Width drops to 100 for the same reason.
+  */
+  .spoke h2 {
+    font-size: var(--text-md); font-variation-settings: 'wdth' 100;
+    text-wrap: balance;
+  }
+  .spoke :global(.arrow) { margin-left: var(--space-2); }
+  .spoke :global(.arrow) { color: var(--color-gold); }
+  .spoke p { font-size: var(--text-xs); color: var(--color-muted); max-width: none; }
+  .spoke:hover { border-color: color-mix(in srgb, var(--color-gold) 45%, transparent); }
+  .spoke:hover :global(.arrow) { transform: translateX(2px); }
+
+  /*
+    A hairline reaching from each card into the gap toward the hub. It is the
+    whole reason the arrangement reads as spokes rather than as six cards that
+    happen to be near each other, and it costs one pseudo-element.
+  */
+  .spoke::after {
+    content: ''; position: absolute; top: calc(var(--space-3) + 0.55em);
+    width: var(--space-4); height: 1px;
+    background: linear-gradient(90deg,
+      color-mix(in srgb, var(--color-text) 22%, transparent), transparent);
+  }
+  .flank.left .spoke::after { left: 100%; }
+  .flank.right .spoke::after {
+    right: 100%;
+    background: linear-gradient(270deg,
+      color-mix(in srgb, var(--color-text) 22%, transparent), transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spoke, .spoke :global(.arrow) { transition: none; }
+  }
+
+  /*
+    The top half sits on the same surface as the blocks below it. Without
+    this the header, timeline and brief float directly on the photograph
+    while everything after them is on dark cards, and the panel reads as two
+    pages stitched together.
+  */
+  /*
+    No backdrop-filter on the cards, and the reason is a bug you can watch.
+
+    .panel carries a view-transition-name, so during a navigation the browser
+    lifts the whole panel into its own snapshot layer while the skyline - which
+    is position: fixed - stays in the root layer. A backdrop-filter element
+    then has no backdrop to sample, and Chromium drops the element's painted
+    background along with the blur: for the length of the transition every
+    card renders as a bare border with the skyline showing through, then snaps
+    solid at the end. That snap is the flicker.
+
+    Nothing is lost by removing it. The fill was 88% opaque over a skyline
+    that .skyline-blur has already blurred, so the card's own blur was acting
+    on 12% of an image that was not sharp to begin with. Opaque is the same
+    picture, one compositing layer cheaper, and it does not flicker.
+  */
+  .hero {
+    border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
+    border-radius: var(--radius-lg);
+    background: #0b0b0e;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.42);
+    padding: var(--space-4);
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  /* ---- the long version ---- */
+  .sections { display: grid; gap: var(--space-3); }
+  .block {
+    border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
+    border-radius: var(--radius-lg);
+    background: #0b0b0e;
+    padding: var(--space-4);
+    display: grid; gap: var(--space-3);
+  }
+  .block h2 { font-size: var(--text-lg); font-variation-settings: 'wdth' 115; }
+  .block p { font-size: var(--text-sm); line-height: 1.6; max-width: 70ch; }
+
+  .block ul { list-style: none; margin: 0; padding: 0; display: grid; }
+  .block li {
+    display: flex; align-items: baseline; gap: var(--space-3);
+    /*
+      Wrap, so a summary can take a line of its own under the title rather
+      than competing with it for the same row. The title row keeps its
+      baseline alignment with the arrow; only the summary drops.
+    */
+    flex-wrap: wrap;
+    padding-block: 0.55rem; font-size: var(--text-sm);
+    border-top: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+  .block li:first-child { border-top: 0; }
+  .s {
+    /*
+      min-width, not flex-basis alone: a 100% basis still shrinks back onto
+      the title's row, because shrinking is what flex does by default. A
+      minimum is the only part of the sizing a flex line will not override.
+    */
+    flex: 0 0 100%; min-width: 100%;
+    font-size: var(--text-xs); color: var(--color-muted);
+    line-height: 1.5; max-width: 62ch;
+    margin-top: 0.1rem;
+  }
+  .t { flex: 1; min-width: 0; }
+  .dl { font-size: var(--text-xs); color: var(--color-gold); text-decoration: none; white-space: nowrap; }
+  .dl:hover { text-decoration: underline; }
+  .dl.placeholder { color: var(--color-muted); }
+
+  .items a {
+    flex: 1; display: flex; align-items: baseline; gap: var(--space-3);
+    color: var(--color-text); text-decoration: none;
+  }
+  .items a:hover .t { color: var(--color-gold); }
+  .go { color: var(--color-gold); }
+  .unlinked { color: var(--color-muted); }
+
+  /*
+    Below this the three tracks stop being three tracks - 16rem of card either
+    side of a timeline needs the width to exist. The spokes become a pair of
+    rows under the hub, which is the same offer in a shape that fits.
+  */
+  /*
+    Below this the three tracks stop being three tracks - a flank either side
+    of the spine needs the width to exist. The spine goes full width and the
+    two flanks sit under it as a pair of columns, which is the same offer in
+    a shape that fits. The timeline itself needs no breakpoint any more: it
+    was already vertical.
+  */
+  @media (max-width: 74rem) {
+    .panel:has(.spoked) { width: min(100%, 68rem); }
+    .constellation.spoked { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .constellation.spoked .hero { grid-column: 1 / -1; grid-row: 1; }
+    .flank.left { grid-column: 1; grid-row: 2; }
+    .flank.right { grid-column: 2; grid-row: 2; }
+    .spoke::after { display: none; }
+  }
+
+  @media (max-width: 56rem) {
+    .top { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 40rem) {
+    .constellation.spoked { grid-template-columns: minmax(0, 1fr); }
+    .flank.left, .flank.right { grid-column: 1; grid-row: auto; }
+    /* The date column stops earning 4.5rem once the line is this short. */
+    .stop { grid-template-columns: 11px minmax(0, 1fr); row-gap: 0.15rem; }
+    .when { grid-column: 2; }
+    .said { grid-column: 2; }
+  }
+</style>

@@ -13,25 +13,110 @@
   --color-gold: #d4a64a;
   --color-gold-soft: #d4a64a33;
 
+  /*
+    VHS wordmark. A worn purple broadcast look: a violet-to-magenta gradient,
+    chroma offset to magenta and cyan, a horizontal smear trailing right and a
+    bright ringing edge on the left. Offsets live in `em` so the effect scales
+    with the type instead of falling apart at small sizes.
+  */
+  --vhs-violet: #a855f7;
+  --vhs-indigo: #6d3df0;
+  --vhs-magenta: #ff3df0;
+  --vhs-cyan: #46e6ff;
+  --vhs-deep: #2a1148;
+  --vhs-skew: -9deg;
+
   /* VLAN colours (diagrams): one per network, used everywhere the same way */
   --vlan-mgmt: #ecebe6;
   --vlan-trusted: #6fb4e8;
   --vlan-lab: #9b8cf2;
   --vlan-iot: #d4a64a;
   --vlan-guest: #6fcf97;
+  /*
+    Added 2026-11-26 with the VLAN map on /home-lab. EGRESS 60 is the sixth
+    network and had no colour, so it was borrowing the gold - which on that
+    diagram means the firewall and its trunk, the two things the drawing is
+    actually about. A warm coral at the same saturation as the others keeps the
+    set reading as one family while saying "this is the way out".
+  */
+  --vlan-egress: #e8836f;
 
-  /* Type */
-  --font-display: 'Archivo Variable', system-ui, sans-serif;
-  --font-body: 'Archivo Variable', system-ui, sans-serif;
+  /*
+    Type.
+
+    Two families and one monospace, each with one job:
+
+      display  Science Gothic. Headings, the wordmark, anything that is a
+               label for something else. It has a real `wdth` axis, which is
+               what every heading on this site was already leaning on.
+      body     Google Sans. Everything that is read rather than scanned.
+      mono     JetBrains Mono. Code. Only code - not small caps, not labels,
+               not dates. A monospace used for texture is a tell.
+
+    Montserrat and Raleway came in the same drop and are deliberately not
+    here. Three text voices on one page is two more than the page can use,
+    and neither does anything these two do not already do better in context:
+    Raleway's elegance fights a rack of servers, and Montserrat is the most
+    over-set geometric sans on the web - the one thing a portfolio cannot
+    afford is looking like the default. Both are still in the archive.
+  */
+  --font-display: 'Google Sans', system-ui, sans-serif;
+  --font-body: 'Google Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
+  /*
+    The technical voice, and the only thing that still uses it: the AI Cyber
+    Range, on the board and on its own panel.
+
+    Science Gothic ran the whole site for about an hour and it was wrong for
+    most of it - "I don't like the blocky text here but I'd rather keep it for
+    the AI Cyber Range". That is a good instinct and worth writing down: a
+    name is a person and should be set like one, a range of isolated machines
+    is a machine and can be set like one. One project gets its own face; the
+    person who built it does not have to share it.
+  */
+  --font-tech: 'Science Gothic', var(--font-display);
+
+  /*
+    The scale is golden, and it is golden in a way that is actually usable.
+
+    A full phi step (1.618) between every size is far too violent for an
+    interface - 17px body would put the next size up at 27px with nothing in
+    between. So the step is the CUBE ROOT of phi, 1.1740, and three steps make
+    exactly one golden leap:
+
+        1.1740 x 1.1740 x 1.1740 = 1.618
+
+    Every size below is base x phi^(n/3), with base pinned at 17px so no
+    existing page reflows. Read it as four notes to the octave, where the
+    octave is the golden ratio:
+
+      xs    base / phi^(2/3)   12.3px   fine print, facts, captions
+      sm    base / phi^(1/3)   14.5px   secondary text
+      base  anchor             17.0px   body
+      md    base x phi^(1/3)   20.0px   card headings
+      lg    base x phi^(2/3)   23.4px   section headings
+      xl    base x phi         27.5px   one full golden leap above body
+      ...   base x phi^2       44.5px   page titles, the top of the clamp
+      hero  base x phi^4      115.9px   the front door
+
+    The two display sizes are clamps between consecutive golden powers, so
+    even the responsive range is a step on the same scale rather than two
+    numbers picked to look right.
+  */
+  --text-xs: 0.772rem;
+  --text-sm: 0.905rem;
   --text-base: 1.0625rem;
-  --text-lg: 1.375rem;
-  --text-xl: clamp(2rem, 4vw, 3rem);
-  --text-hero: clamp(3rem, 9vw, 7.5rem);
+  --text-md: 1.247rem;
+  --text-lg: 1.465rem;
+  --text-xl: clamp(1.719rem, 4vw, 2.781rem);
+  --text-hero: clamp(2.781rem, 9vw, 7.277rem);
+
+  /* Body leading is phi itself. Display leading stays tight by eye. */
   --leading-tight: 0.95;
-  --leading-body: 1.6;
+  --leading-body: 1.618;
+
+  /* The ratio, for layouts that want to divide space the same way. */
+  --phi: 1.618;
 
   /* Spacing (one scale) */
   --space-1: 0.25rem;
@@ -44,6 +129,8 @@
   --gutter: clamp(1rem, 4vw, 3rem);
   --max-width: 72rem;
   --radius: 4px;
+  /* Tiles and cards that need to read as soft targets rather than panels. */
+  --radius-lg: 20px;
 
   /* Motion: 3 speeds, 2 curves, 1 stagger, 1 distance. Nothing else. */
   --dur-fast: 0.25s;

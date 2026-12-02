@@ -1,0 +1,69 @@
+/*
+  The two typefaces, served from /public/fonts rather than a CDN.
+
+  Both are variable fonts, subset to Latin + Latin Extended-A plus the arrows,
+  dashes and bullets this site actually sets, and converted to woff2. The
+  sources shipped as 2.7 MB and 5.0 MB TTFs; what loads is 170 KB and 78 KB.
+  Rebuild with the script noted in public/fonts/README.md.
+
+  Axes were pinned before subsetting where nothing uses them: Science Gothic
+  lost `slnt` and `CTRS`, Google Sans lost `GRAD`. An axis that is never set is
+  weight in the file for nothing.
+
+  Both are SIL Open Font License; the licence texts ship beside the fonts.
+*/
+
+/*
+  Science Gothic - display.
+
+  It keeps a real `wdth` axis, which the site was already using on every
+  heading (Archivo Variable's width axis was the reason that font was there in
+  the first place). Every existing `font-variation-settings: 'wdth' N` carries
+  over unchanged, so the headings keep their proportions and change their
+  voice.
+*/
+/*
+  The declared ranges are the ranges the FILE has, not the ranges the family
+  has. 2026-11-24: the axes were clipped to what the site sets - width
+  100-125, weight 600-900 - which took this from 170 KB to 32 KB, the single
+  biggest saving available after the backdrop photograph.
+
+  Declaring 100 900 / 50% 200% here now would be a lie the browser silently
+  corrects by clamping, which works but hides the constraint from the next
+  person who tries to set 'wdth' 150 and cannot work out why nothing moves.
+  If a design needs a wider range, widen it in rebuild.py first.
+*/
+@font-face {
+  font-family: 'Science Gothic';
+  src: url('/fonts/science-gothic.woff2') format('woff2-variations');
+  font-weight: 600 900;
+  font-stretch: 100% 125%;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
+  Google Sans - body and interface.
+
+  Deliberately the quieter of the two: a humanist sans with open apertures and
+  a tall x-height (0.51 of the em, within a point of Science Gothic's 0.50),
+  which is what lets the two sit on the same line without looking borrowed
+  from different pages.
+
+  The shipped weight range is 400-700. There is no light; nothing here asks
+  for one. `opsz` is 17-18 and left on auto.
+
+  2026-11-24: 78 KB to 30 KB, same way as the display face - weight clipped to
+  400-700 and the unused layout features dropped. The character set is Latin-1
+  plus the dashes, curly quotes, ellipsis and arrows the site sets. Every
+  built page was scanned for characters outside that range before it shipped;
+  the seven that exist are ornament glyphs on the older pages that neither
+  typeface ever had, so they fell back before and still do.
+*/
+@font-face {
+  font-family: 'Google Sans';
+  src: url('/fonts/google-sans.woff2') format('woff2-variations');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}

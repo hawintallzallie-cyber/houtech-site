@@ -1,0 +1,137 @@
+---
+/*
+  One article shell for case studies and lessons.
+
+  The section scaffold is passed in, so a case study and a lesson get the same
+  typography, the same contents rail and the same progress hairline while
+  keeping their own structure. Bodies are the user's to write.
+*/
+import Library from './Library.astro';
+import { entryUrl, PLACEHOLDER, type Entry } from '../data/library';
+
+interface Props {
+  entry: Entry;
+  sections: string[];
+  backHref: string;
+  backLabel: string;
+  prev?: Entry;
+  next?: Entry;
+}
+const { entry, sections, backHref, backLabel, prev, next } = Astro.props;
+const anchor = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const summary = entry.summary && entry.summary !== PLACEHOLDER ? entry.summary : null;
+---
+
+<Library title={`HouTech: ${entry.title}`} wide progress>
+  <a class="back" href={backHref}>&larr;&nbsp;{backLabel}</a>
+
+  <div class="shell">
+    <article>
+      <header class="head">
+        <h1 data-split>{entry.title}</h1>
+        {summary
+          ? <p class="lead" data-rise>{summary}</p>
+          : <p class="lead placeholder" data-rise>[placeholder: one line that says what this is]</p>}
+      </header>
+
+      {sections.map((s) => (
+        <section id={anchor(s)}>
+          <h2 data-rise>{s}</h2>
+          <p class="placeholder" data-rise>[placeholder: in your words]</p>
+        </section>
+      ))}
+    </article>
+
+    <aside class="rail" aria-label="On this page">
+      <nav>
+        {sections.map((s) => <a href={`#${anchor(s)}`} data-toc={anchor(s)}>{s}</a>)}
+      </nav>
+    </aside>
+  </div>
+
+  {(prev || next) && (
+    <nav class="pager" aria-label="More in this collection">
+      {prev
+        ? <a class="prev" href={entryUrl(prev)}><span>Previous</span>{prev.title}</a>
+        : <span></span>}
+      {next && <a class="next" href={entryUrl(next)}><span>Next</span>{next.title}</a>}
+    </nav>
+  )}
+</Library>
+
+<script>
+  // Highlight the section currently in view. Rebinds on every page swap,
+  // because the ClientRouter keeps the document alive between navigations.
+  function initToc() {
+    const links = document.querySelectorAll<HTMLAnchorElement>('[data-toc]');
+    if (!links.length) return;
+    const byId = new Map([...links].map((a) => [a.dataset.toc!, a]));
+    const seen = new Set<string>();
+    const io = new IntersectionObserver(
+      (items) => {
+        for (const it of items) {
+          if (it.isIntersecting) seen.add(it.target.id);
+          else seen.delete(it.target.id);
+        }
+        // The topmost visible section wins, so scrolling up does not lag.
+        const first = [...byId.keys()].find((id) => seen.has(id));
+        byId.forEach((a, id) => a.toggleAttribute('data-active', id === first));
+      },
+      { rootMargin: '0px 0px -65% 0px' },
+    );
+    document.querySelectorAll('article section[id]').forEach((s) => io.observe(s));
+  }
+  document.addEventListener('astro:page-load', initToc);
+</script>
+
+<style>
+  .back {
+    display: inline-block; color: var(--color-muted); text-decoration: none;
+    font-size: var(--text-sm); margin-bottom: var(--space-5);
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  .back:hover { color: var(--color-gold); }
+
+  .shell { display: grid; grid-template-columns: minmax(0, 40rem) 1fr; gap: var(--space-6); align-items: start; }
+
+  .head { margin-bottom: var(--space-6); }
+  h1 { font-size: var(--text-xl); margin-bottom: var(--space-3); text-wrap: balance; }
+  .lead { font-size: var(--text-lg); line-height: 1.45; color: var(--color-muted); }
+
+  article section + section { margin-top: var(--space-5); }
+  h2 { font-size: var(--text-lg); margin-bottom: var(--space-2); }
+
+  .rail { position: sticky; top: 5rem; }
+  .rail nav { display: flex; flex-direction: column; gap: var(--space-2); border-left: 1px solid var(--color-line); }
+  .rail a {
+    color: var(--color-muted); text-decoration: none; font-size: var(--text-sm);
+    padding-inline-start: var(--space-3); margin-inline-start: -1px;
+    border-left: 1px solid transparent;
+    transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  }
+  .rail a:hover { color: var(--color-text); }
+  .rail a[data-active] { color: var(--color-text); border-left-color: var(--color-gold); }
+
+  .pager {
+    display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);
+    margin-top: var(--space-7); padding-top: var(--space-4);
+    border-top: 1px solid var(--color-line);
+  }
+  .pager a {
+    display: flex; flex-direction: column; gap: var(--space-1);
+    text-decoration: none; font-size: var(--text-sm);
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  .pager a:hover { color: var(--color-gold); }
+  .pager span { color: var(--color-muted); font-size: var(--text-xs); }
+  .pager .next { text-align: right; }
+
+  @media (max-width: 60rem) {
+    .shell { grid-template-columns: 1fr; }
+    .rail { display: none; }
+  }
+  @media (max-width: 40rem) {
+    .pager { grid-template-columns: 1fr; }
+    .pager .next { text-align: left; }
+  }
+</style>

@@ -1,28 +1,119 @@
 ---
+/*
+  Chrome for the Library - the non-interactive side of the site.
+
+  Deliberately quiet: a sticky header that blurs what passes under it, one
+  accent on the current tab, and a reading-progress hairline that only appears
+  on pages that actually have an <article>. Everything else is the content.
+*/
 import Base from './Base.astro';
+import Wordmark from '../components/Wordmark.astro';
 import { tabs } from '../data/library';
-const { title } = Astro.props;
+
+interface Props { title: string; description?: string; wide?: boolean; progress?: boolean }
+const { title, description, wide = false, progress = false } = Astro.props;
+
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
-const isCurrent = (href: string) => (href === '/blog' ? path === '/blog' || path.startsWith('/blog/case-studies') : path.startsWith(href));
+const isCurrent = (href: string) => (href === '/blog' ? path === '/blog' : path.startsWith(href));
 ---
-<Base title={title}>
-  <header class="top wrap">
-    <a class="brand" href="/blog">HouTech</a>
-    <nav aria-label="Sections">
-      {tabs.map((t) => <a href={t.href} aria-current={isCurrent(t.href) ? 'page' : undefined}>{t.label}</a>)}
-    </nav>
-    <a class="switch" href="/">Interactive portfolio</a>
+
+<Base title={title} description={description}>
+  <a class="skip" href="#content">Skip to content</a>
+
+  <header class="top">
+    {progress && <span class="progress" data-progress aria-hidden="true"></span>}
+    <div class="bar wrap">
+      <a class="brand" href="/"><Wordmark still /></a>
+      <nav aria-label="Library sections">
+        {tabs.map((t) => (
+          <a href={t.href} aria-current={isCurrent(t.href) ? 'page' : undefined}>{t.label}</a>
+        ))}
+      </nav>
+      <a class="switch" href="/lab">Interactive&nbsp;&rarr;</a>
+    </div>
   </header>
-  <main class="wrap page"><slot /></main>
+
+  <main id="content" class:list={['wrap', 'page', { wide }]}><slot /></main>
+
+  <footer class="foot wrap">
+    <slot name="footer" />
+  </footer>
 </Base>
 
 <style>
-  .top { display: flex; align-items: center; gap: var(--space-5); padding-block: var(--space-4); border-bottom: 1px solid var(--color-line); flex-wrap: wrap; }
-  .brand { font-weight: 800; font-variation-settings: 'wdth' 125; font-size: 1.2rem; color: var(--color-text); text-decoration: none; }
+  .skip {
+    position: absolute; left: var(--space-3); top: var(--space-3);
+    padding: var(--space-2) var(--space-3); background: var(--color-surface);
+    border: 1px solid var(--color-line); border-radius: var(--radius);
+    transform: translateY(-200%); transition: transform var(--dur-fast) var(--ease-out);
+    z-index: 10; text-decoration: none;
+  }
+  .skip:focus-visible { transform: translateY(0); }
+
+  .top {
+    position: sticky; top: 0; z-index: 5;
+    background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .progress {
+    position: absolute; inset: auto 0 -1px 0; height: 1px;
+    background: var(--color-gold); transform: scaleX(0); transform-origin: left center;
+  }
+
+  .bar { display: flex; align-items: baseline; gap: var(--space-5); padding-block: var(--space-3); flex-wrap: wrap; }
+
+  .brand {
+    font-family: var(--font-display); font-weight: 800;
+    font-variation-settings: 'wdth' 125; font-size: 1.15rem;
+    letter-spacing: -0.02em; text-decoration: none;
+  }
+
   nav { display: flex; gap: var(--space-4); flex-wrap: wrap; }
-  nav a, .switch { color: var(--color-muted); text-decoration: none; }
-  nav a:hover, .switch:hover, nav a[aria-current] { color: var(--color-text); }
-  nav a[aria-current] { box-shadow: 0 2px 0 var(--color-gold); }
-  .switch { margin-left: auto; }
-  .page { max-width: 44rem; padding-block: var(--space-6); }
+  nav a, .switch {
+    color: var(--color-muted); text-decoration: none; font-size: var(--text-sm);
+    padding-block: var(--space-1);
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  nav a:hover, .switch:hover { color: var(--color-text); }
+  nav a[aria-current] { color: var(--color-text); box-shadow: 0 2px 0 var(--color-gold); }
+
+  .switch { margin-left: auto; white-space: nowrap; }
+
+  .page { max-width: 46rem; padding-block: var(--space-6) var(--space-7); }
+  .page.wide { max-width: var(--max-width); }
+
+  .foot { padding-block: var(--space-5) var(--space-6); border-top: 1px solid var(--color-line); color: var(--color-muted); font-size: var(--text-sm); }
+  .foot:empty { display: none; }
+
+  /*
+    Narrow screens: the six tabs wrapped onto three rows and the header ate a
+    third of the viewport. Brand and the escape hatch share row one; the tabs
+    become a single row that scrolls sideways, bleeding to the screen edges so
+    it reads as scrollable rather than clipped.
+  */
+  @media (max-width: 48rem) {
+    .bar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: var(--space-2) var(--space-3);
+      align-items: center;
+    }
+    /* DOM order is brand, nav, switch - place them so the switch joins row one. */
+    .brand { grid-column: 1; grid-row: 1; }
+    .switch { grid-column: 2; grid-row: 1; }
+    nav {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-inline: calc(var(--gutter) * -1);
+      padding-inline: var(--gutter);
+      padding-bottom: var(--space-1);
+    }
+    nav::-webkit-scrollbar { display: none; }
+    nav a { white-space: nowrap; }
+    .switch { margin-left: 0; }
+  }
 </style>

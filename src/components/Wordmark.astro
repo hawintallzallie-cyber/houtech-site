@@ -1,0 +1,319 @@
+---
+/*
+  The HouTech wordmark: italic, violet-to-magenta gradient, with the chroma
+  artefacts of a worn VHS tape.
+
+  How the effect is built, because none of it is obvious:
+
+  - **Italic by skew, not by font-style.** Archivo Variable ships no italic face,
+    so `font-style: italic` would be a browser-synthesised oblique applied after
+    layout - it fights the gradient clip. A `skewX` on the whole block is the
+    same shear, applied predictably, and it keeps the gradient aligned.
+
+  - **Chroma offset.** Two copies of the text sit behind the real one, pushed
+    apart horizontally and tinted magenta and cyan. On tape, luma and chroma are
+    recorded on different carriers; when tracking drifts, colour slides sideways
+    relative to the picture. That is the whole trick.
+
+  - **Smear.** Chroma bandwidth is a fraction of luma bandwidth, so colour
+    cannot change as fast as brightness and it drags to the right. Stacked
+    `text-shadow`s at increasing x with falling alpha do that, and unlike
+    `filter: blur()` they only spread horizontally - which is the point.
+
+  - **Ringing.** Overshoot at a sharp luma edge, the bright hairline just before
+    a hard transition. One tight light shadow on the left side.
+
+  Everything scales in `em`, so the same component works at 1rem in the Library
+  header and at 4rem on the front door.
+
+  Sizing, weight and family are inherited - set them on the parent.
+*/
+interface Props {
+  text?: string;
+  /** Turn off the idle tracking jitter (e.g. in a dense header). */
+  still?: boolean;
+  class?: string;
+}
+const { text = 'HouTech', still = false, class: cls } = Astro.props;
+---
+
+<span class:list={['wm', { still }, cls]} data-text={text}>
+  <span class="halo" aria-hidden="true">{text}</span>
+  <span class="spill" aria-hidden="true"></span>
+  <span class="grain" aria-hidden="true"></span>
+  <span class="glyphs">{text}</span>
+</span>
+
+<style>
+  .wm {
+    position: relative;
+    display: inline-block;
+    transform: skewX(var(--vhs-skew));
+    /* The smear runs past the glyphs; without this the card clips it. */
+    padding-inline: 0.12em;
+    isolation: isolate;
+
+    /*
+      Everything below is sized in em, so one knob changes the whole display.
+      --wm-cell is the pitch of the simulated panel: three subpixel columns
+      and one scanline per cell. At 1.6rem that lands near 3px, which is
+      coarse enough to see and fine enough to still read as type.
+    */
+    --wm-cell: 3px;
+    --wm-sub: calc(var(--wm-cell) / 3);
+  }
+
+  /*
+    The subpixel mask. An LCD does not emit white - it emits red, green and
+    blue from three separate stripes, and your eye does the mixing. Multiplying
+    the fill through pure-ish channel stripes is that, literally: each column
+    keeps one channel and loses the others. Tinted toward white rather than
+    saturated primaries, because true #f00/#0f0/#00f multiply takes two thirds
+    of the light out and the mark goes muddy.
+  */
+  .wm {
+    --wm-subpixel: repeating-linear-gradient(90deg,
+      #ff8c8c 0 var(--wm-sub),
+      #8cff8c var(--wm-sub) calc(var(--wm-sub) * 2),
+      #8c8cff calc(var(--wm-sub) * 2) var(--wm-cell));
+    /* The scanline rows. Together with the stripes above, a pixel grid. */
+    --wm-grid: repeating-linear-gradient(0deg,
+      #5b5b6b 0 1px,
+      #ffffff 1px var(--wm-cell));
+  }
+
+  /* The real text: the gradient, clipped to the letterforms. */
+  .glyphs {
+    position: relative;
+    z-index: 2;
+    /*
+      Violet through magenta into indigo. Cyan deliberately stays out of the
+      fill and lives only in the chroma fringe below - in the fill it reads as
+      neon synthwave, on the fringe it reads as a mistracked tape.
+    */
+    background-image: linear-gradient(
+      100deg,
+      var(--vhs-violet) 0%,
+      var(--vhs-magenta) 46%,
+      var(--vhs-indigo) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    /* The ringing edge: a tight bright hairline on the leading side. */
+    filter: drop-shadow(-0.012em 0 0.004em #ffffffcc);
+  }
+
+  /*
+    The grid and the stripes ride in the SAME background stack as the fill, so
+    `background-clip: text` clips all three to the letterforms at once. Doing
+    it with an overlay element instead would need the text as a mask, which no
+    browser will give you.
+  */
+  .glyphs {
+    background-image: var(--wm-grid), var(--wm-subpixel),
+      linear-gradient(100deg,
+        var(--vhs-violet) 0%,
+        var(--vhs-magenta) 46%,
+        var(--vhs-indigo) 100%);
+    background-blend-mode: multiply, multiply, normal;
+    /*
+      Vertical hold, very slightly out. The scanlines creep upward by exactly
+      one cell per cycle, which is why the loop is invisible - frame 100% is
+      pixel-identical to frame 0%. The subpixel stripes and the fill stay put;
+      only the first layer moves.
+    */
+    animation: scanlines 5.5s linear infinite;
+  }
+
+  @keyframes scanlines {
+    from { background-position: 0 0, 0 0, 0 0; }
+    to   { background-position: 0 calc(var(--wm-cell) * -1), 0 0, 0 0; }
+  }
+
+  /*
+    HALO - the neon. A blurred copy of the mark, lit through the same subpixel
+    stripes, sitting behind the real one. `screen` is what makes it read as
+    emitted light rather than as a shadow: light adds, it never darkens what
+    is under it, so the halo brightens the bar and the city behind it instead
+    of smudging them.
+  */
+  .halo {
+    position: absolute;
+    inset: 0;
+    padding-inline: inherit;
+    z-index: 0;
+    pointer-events: none;
+    color: transparent;
+    background-image: var(--wm-subpixel),
+      linear-gradient(100deg,
+        var(--vhs-violet) 0%,
+        var(--vhs-magenta) 46%,
+        var(--vhs-indigo) 100%);
+    background-blend-mode: multiply, normal;
+    -webkit-background-clip: text;
+    background-clip: text;
+    /*
+      A neon tube is bright at the glass and falls away fast. Three shadows at
+      widening radii and falling alpha is that curve; the previous widest one
+      was 1.5em at a high alpha, which flattened the falloff into an even haze
+      and made the whole thing read as fog rather than as a lit object.
+    */
+    filter:
+      blur(0.09em) saturate(2.5) brightness(1.5)
+      drop-shadow(0 0 0.16em #d8b4feee)
+      drop-shadow(0 0 0.42em #c026d3aa)
+      drop-shadow(0 0 1.05em #7c3aed55);
+    mix-blend-mode: screen;
+    transform: scale(1.02);
+    /* Light is cheap to animate: opacity only, so this stays on the
+       compositor and never re-rasterises the blurred text. */
+    animation: neon-hum 11s ease-in-out infinite;
+  }
+
+  /*
+    The hum. Mains-frequency neon is not steady - it swells, and every so often
+    the tube stutters as it catches. The long, shallow swell is what you notice
+    without looking; the two-frame stutter at 86% is what you notice when you
+    do. Both in one keyframe set, because they animate the same property.
+  */
+  @keyframes neon-hum {
+    0%    { opacity: 0.88; }
+    18%   { opacity: 1; }
+    36%   { opacity: 0.9; }
+    54%   { opacity: 1; }
+    70%   { opacity: 0.93; }
+    86%   { opacity: 0.52; }
+    87%   { opacity: 1; }
+    88.5% { opacity: 0.6; }
+    89.5% { opacity: 0.98; }
+    100%  { opacity: 0.88; }
+  }
+
+  /*
+    SPILL - the stripes themselves, past the edge of the pill. The halo blurs
+    its own stripes away, so the only way to keep a visible subpixel structure
+    in the glow is to paint it again on top, unblurred, and fade it out with a
+    mask. An ellipse wider than it is tall, because the mark is wider than it
+    is tall and a circular falloff would leave gaps at the ends.
+  */
+  .spill {
+    position: absolute;
+    inset: -1.1em -0.9em;
+    z-index: 0;
+    pointer-events: none;
+    background-image: var(--wm-subpixel);
+    mix-blend-mode: overlay;
+    opacity: 0.24;
+    -webkit-mask-image: radial-gradient(ellipse 52% 40% at 50% 50%, #000 0%, #0007 30%, transparent 66%);
+    mask-image: radial-gradient(ellipse 52% 40% at 50% 50%, #000 0%, #0007 30%, transparent 66%);
+  }
+
+  /*
+    GRAIN - chroma noise. fractalNoise with no colour-matrix after it produces
+    independent R, G and B channels, which is exactly what chroma noise is: a
+    sensor or a tape disagreeing with itself about colour, not a grey speckle.
+    Screened, so it only ever adds light, and masked to the same ellipse so it
+    lives in the glow rather than over the whole bar.
+  */
+  .grain {
+    position: absolute;
+    inset: -1.3em -1em;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 140px 140px;
+    mix-blend-mode: screen;
+    opacity: 0.3;
+    filter: saturate(2.6) contrast(1.5);
+    -webkit-mask-image: radial-gradient(ellipse 58% 44% at 50% 50%, #000 0%, #0008 38%, transparent 72%);
+    mask-image: radial-gradient(ellipse 58% 44% at 50% 50%, #000 0%, #0008 38%, transparent 72%);
+    /*
+      Static noise is a texture; noise is only noise when it is uncorrelated
+      frame to frame. Jumping the tile to unrelated offsets on whole steps
+      gives that for the cost of one background-position - and `steps(1, end)`
+      is essential, because a tween between offsets reads as the grain sliding
+      across the screen, which is the one thing real grain never does.
+    */
+    animation: grain-shift 0.9s steps(1, end) infinite;
+  }
+
+  @keyframes grain-shift {
+    0%   { background-position:   0px   0px; }
+    14%  { background-position: -37px  12px; }
+    28%  { background-position:  19px -29px; }
+    42%  { background-position: -52px -44px; }
+    56%  { background-position:  41px  33px; }
+    70%  { background-position: -11px  57px; }
+    84%  { background-position:  63px -17px; }
+  }
+
+  /*
+    The two chroma copies. `attr(content)` duplicates the string, so the markup
+    stays one element and screen readers only ever see the text once.
+  */
+  .wm::before,
+  .wm::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    padding-inline: inherit;
+    pointer-events: none;
+    mix-blend-mode: screen;
+  }
+
+  /* Magenta leads to the left. */
+  .wm::before {
+    z-index: 1;
+    color: var(--vhs-magenta);
+    transform: translateX(-0.022em);
+    opacity: 0.55;
+    text-shadow: -0.03em 0 0.02em #ff3df066;
+  }
+
+  /* Cyan trails right, and carries the smear. */
+  .wm::after {
+    z-index: 1;
+    color: var(--vhs-cyan);
+    transform: translateX(0.026em);
+    opacity: 0.4;
+    text-shadow:
+      0.045em 0 0.01em #46e6ff55,
+      0.085em 0 0.02em #a855f744,
+      0.14em 0 0.03em #6d3df033,
+      0.2em 0 0.05em #2a114826;
+  }
+
+  /*
+    Idle tracking error. Barely perceptible on purpose - a logo that twitches
+    is a distraction, a logo that breathes is a texture. Steps, not a smooth
+    tween, because tape error is discrete.
+  */
+  @keyframes tracking {
+    0%, 92%, 100% { transform: skewX(var(--vhs-skew)) translateX(0); }
+    93%  { transform: skewX(var(--vhs-skew)) translateX(0.01em); }
+    95%  { transform: skewX(var(--vhs-skew)) translateX(-0.014em); }
+    97%  { transform: skewX(var(--vhs-skew)) translateX(0.006em); }
+  }
+  .wm:not(.still) { animation: tracking 7s steps(1, end) infinite; }
+
+  /*
+    `still` is about the mark moving, not about the mark being alive: it stops
+    the tracking jitter so a dense header does not twitch, and leaves the light
+    running. Reduced motion is the setting that stops everything.
+  */
+  @media (prefers-reduced-motion: reduce) {
+    .wm, .wm .halo, .wm .glyphs, .wm .grain { animation: none; }
+    .halo { opacity: 0.94; }
+  }
+
+  /*
+    Safari and Firefox disagree about background-clip on a skewed inline box in
+    older versions; if the clip is unsupported the text would vanish. Fall back
+    to a flat violet.
+  */
+  @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+    .glyphs { color: var(--vhs-violet); background-image: none; }
+    .halo { display: none; }
+  }
+</style>

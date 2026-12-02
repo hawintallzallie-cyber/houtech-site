@@ -1,0 +1,31 @@
+---
+/*
+  One route for every long-form write-up: /documentation/<slug>.
+
+  Under Documentation rather than at the root, which is the opposite of the
+  doors in [panel].astro - and deliberately so. A door is looked for by name
+  and its URL goes on a resume; a write-up is found by scanning the notes it
+  came out of, and the folder in the URL is doing real work there, saying
+  where you are and where to go back to.
+
+  Documentation is a `reference` panel, so [panel]/[section].astro generates
+  nothing under it - that route only walks `build` panels. This folder has the
+  namespace to itself.
+
+  The layout is the Home Lab's, unchanged. A build write-up and a panel
+  write-up are the same reading problem.
+*/
+import PanelArticle from '../../layouts/PanelArticle.astro';
+import { writeups } from '../../data/writeups';
+
+export function getStaticPaths() {
+  return writeups.map((p) => ({
+    params: { doc: p.slug },
+    props: { panel: p },
+  }));
+}
+
+const { panel } = Astro.props;
+---
+
+<PanelArticle panel={panel} back={{ href: '/documentation', label: 'Documentation' }} />

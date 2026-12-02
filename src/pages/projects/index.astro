@@ -1,0 +1,70 @@
+---
+/*
+  Projects index - the second launcher tile. Same quiet Library chrome as the
+  written side, so moving between them does not feel like two sites.
+*/
+import Library from '../../layouts/Library.astro';
+import { projects } from '../../data/projectList';
+---
+
+<Library title="HouTech: Projects" description="Things built and shipped." wide>
+  <header class="head">
+    <h1 data-split>Projects</h1>
+    <p class="lead placeholder" data-rise>[placeholder: one or two lines, in your words &mdash; what counts as a project here]</p>
+  </header>
+
+  <div class="grid">
+    {projects.map((p) => (
+      <a class="card" href={p.href} data-rise>
+        <h2>{p.title}</h2>
+        {p.summary
+          ? <p>{p.summary}</p>
+          : <p class="placeholder">[placeholder: one line, in your words]</p>}
+        <div class="foot">
+          {p.facts && p.facts.length > 0 && (
+            <ul class="facts">{p.facts.map((f) => <li>{f}</li>)}</ul>
+          )}
+          {p.interactive && <span class="live">Interactive</span>}
+        </div>
+      </a>
+    ))}
+  </div>
+</Library>
+
+<style>
+  .head { margin-bottom: var(--space-6); max-width: 36rem; }
+  h1 { font-size: var(--text-xl); margin-bottom: var(--space-3); }
+  .lead { color: var(--color-muted); }
+
+  .grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+
+  .card {
+    display: flex; flex-direction: column; gap: var(--space-2);
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    text-decoration: none;
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
+  }
+  .card:hover, .card:focus-visible { border-color: var(--color-gold); transform: translateY(-2px); }
+
+  h2 {
+    font-size: 1.125rem; font-weight: 600;
+    font-variation-settings: 'wdth' 100;
+    letter-spacing: -0.005em; line-height: 1.25; text-wrap: balance;
+  }
+  p { color: var(--color-muted); font-size: var(--text-sm); }
+
+  .foot { display: flex; align-items: baseline; gap: var(--space-3); margin-top: auto; padding-top: var(--space-3); }
+  .facts { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+  .facts li { color: var(--color-muted); font-family: var(--font-mono); font-size: var(--text-xs); }
+  .facts li + li::before { content: '· '; }
+
+  /* Earns its place: it tells you the link behaves differently from the others. */
+  .live { margin-left: auto; color: var(--color-gold); font-family: var(--font-mono); font-size: var(--text-xs); white-space: nowrap; }
+
+  @media (prefers-reduced-motion: reduce) { .card:hover { transform: none; } }
+</style>

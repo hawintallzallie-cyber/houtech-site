@@ -1,0 +1,192 @@
+---
+/*
+  The VLAN map: every zone meets at the firewall, never directly.
+
+  Content is taken from `tools/make_network_excalidraw.py`, the script that
+  generates the vault's "HouTech Network Map" - the same facts, re-laid-out.
+  The vault diagram is three stacked panels 1600 units wide, which is right for
+  a wall and unreadable in a 704px reading column. This is panel one only,
+  because panel one is the design decision and the other two are inventory.
+
+  INLINE, not an <img src="*.svg">, for two reasons that are both about this
+  being a diagram rather than a photograph:
+    - Colours. An external SVG cannot see the page's custom properties, so a
+      standalone file would have to hardcode hex and would silently drift from
+      tokens.css. Inline, every colour below is the token itself.
+    - Type. An external SVG does not inherit the document's web fonts either, so
+      it would fall back to system-ui and read as a foreign object dropped on
+      the page. Inline, it is set in the same face as the prose around it.
+  Icon.astro inlines for the same reason. A photograph has neither problem,
+  which is why photographs stay in /public.
+
+  SCRUBBED: host addresses are left out. The subnet and the VLAN id are the
+  design being explained; which address the DNS server answers on is inventory,
+  and inventory is what the scrub rule is for. The private ranges themselves
+  stay - a VLAN map with the subnets removed explains nothing, and 10.x is not
+  routable from anywhere a reader of this page is sitting.
+*/
+
+/*
+  Six zones in two rows, declared rather than drawn, so adding the seventh is a
+  line here instead of a hand-edited transform. `tint` is the VLAN's colour from
+  tokens.css - the same colour this network is drawn in everywhere else on the
+  site, which is the whole point of having the tokens.
+*/
+const zones = [
+  { name: 'MGMT',    subnet: '10.10.10.0/24', tint: 'var(--vlan-mgmt)',
+    members: ['Proxmox hosts and iDRACs', 'internal DNS, media, mesh relay'] },
+  { name: 'LAB 30',  subnet: '10.10.30.0/24', tint: 'var(--vlan-lab)',
+    members: ['AI control VMs', 'Mission Control'] },
+  { name: 'EGRESS 60', subnet: '10.10.60.0/24', tint: 'var(--vlan-egress)',
+    members: ['Blue lab router', 'Red lab router'] },
+  { name: 'TRUSTED 20', subnet: '10.10.20.0/24', tint: 'var(--vlan-trusted)',
+    members: ['Personal devices', '(not moved yet)'] },
+  { name: 'IOT 40',  subnet: '10.10.40.0/24', tint: 'var(--vlan-iot)',
+    members: ['Smart-home gear'] },
+  { name: 'GUEST 50', subnet: '10.10.50.0/24', tint: 'var(--vlan-guest)',
+    members: ['Guest Wi-Fi', '(planned)'] },
+];
+
+/* Geometry in one place, so the labels below cannot drift from the boxes. */
+const COL_X = [330, 540, 750];        // three columns, 190 wide, 20 apart
+const COL_W = 190;
+const ROW_Y = [40, 400];              // above the trunk, and below it
+const ROW_H = 230;
+const TRUNK_Y = 340;                  // the horizontal line both rows meet
+const SPINE_X = 272;                  // the firewall
+
+const placed = zones.map((z, i) => ({
+  ...z,
+  x: COL_X[i % 3],
+  y: ROW_Y[Math.floor(i / 3)],
+  /* Row 0 hangs below its box to reach the trunk; row 1 rises from above it. */
+  stubFrom: Math.floor(i / 3) === 0 ? ROW_Y[0] + ROW_H : TRUNK_Y,
+  stubTo: Math.floor(i / 3) === 0 ? TRUNK_Y : ROW_Y[1],
+}));
+---
+
+<figure class="map">
+  <svg viewBox="0 0 960 660" role="img"
+       aria-labelledby="vlanmap-title vlanmap-desc">
+    <title id="vlanmap-title">The VLAN map</title>
+    <desc id="vlanmap-desc">
+      The internet reaches the AT&amp;T gateway, which reaches the firewall. One
+      trunk leaves the firewall to the core switch carrying every VLAN tagged.
+      Six zones hang off that trunk: MGMT, TRUSTED, LAB, IOT, GUEST and EGRESS.
+      No zone touches another directly; traffic between any two of them is
+      routed and filtered by the firewall.
+    </desc>
+
+    {/* ---- the way in ---- */}
+    <g class="edge">
+      <line x1="120" y1="86" x2="120" y2="120" />
+      <line x1="120" y1="250" x2="120" y2="290" />
+      <line x1="120" y1="290" x2={SPINE_X} y2="290" />
+    </g>
+
+    <g class="node dashed">
+      <rect x="40" y="42" width="160" height="44" rx="8" />
+      <text x="120" y="70" class="t-node">Internet</text>
+    </g>
+
+    <g class="node">
+      <rect x="20" y="120" width="200" height="130" rx="8" />
+      <text x="120" y="152" class="t-node">AT&amp;T gateway</text>
+      <text x="120" y="176" class="t-sub">the house network</text>
+      <text x="120" y="198" class="t-sub">192.168.1.0/24</text>
+      <text x="120" y="226" class="t-sub">family devices</text>
+    </g>
+
+    {/* ---- the firewall: the only thing every zone touches ---- */}
+    <rect class="spine" x={SPINE_X} y="30" width="14" height="600" rx="7" />
+    <text x={SPINE_X + 7} y="20" class="t-spine">Firewall</text>
+
+    {/* ---- the trunk ---- */}
+    <line class="trunk" x1={SPINE_X + 14} y1={TRUNK_Y} x2="950" y2={TRUNK_Y} />
+    <text x={SPINE_X + 28} y={TRUNK_Y - 12} class="t-trunk">
+      one trunk to the core switch &mdash; every VLAN tagged
+    </text>
+
+    {/* ---- the zones ---- */}
+    {placed.map((z) => (
+      <>
+        <line class="stub" x1={z.x + COL_W / 2} y1={z.stubFrom} x2={z.x + COL_W / 2} y2={z.stubTo} />
+        <g class="zone">
+          <rect x={z.x} y={z.y} width={COL_W} height={ROW_H} rx="10" />
+          {/* The VLAN's colour as an edge rather than a fill: a filled card
+              fights the prose beside it, an edge just names the zone. */}
+          <rect x={z.x} y={z.y} width="3" height={ROW_H} rx="1.5" style={`fill: ${z.tint}`} />
+          <text x={z.x + 18} y={z.y + 32} class="t-zone" style={`fill: ${z.tint}`}>{z.name}</text>
+          <text x={z.x + 18} y={z.y + 56} class="t-subnet">{z.subnet}</text>
+          {z.members.map((m, j) => (
+            <text x={z.x + 18} y={z.y + 96 + j * 24} class="t-member">{m}</text>
+          ))}
+        </g>
+      </>
+    ))}
+  </svg>
+
+  <figcaption>
+    <strong>Every zone meets at the firewall, never directly.</strong>{' '}
+    Six networks hang off one tagged trunk, so traffic from the smart-home gear
+    to a Proxmox host is a routing decision that can be refused &mdash; not a
+    cable that already connects them.
+  </figcaption>
+</figure>
+
+<style>
+  .map { margin: var(--space-4) 0; display: grid; gap: var(--space-3); }
+
+  svg {
+    width: 100%; height: auto; display: block;
+    /* Inherited, which is the reason this is inline. */
+    font-family: var(--font-body);
+    overflow: visible;
+  }
+
+  /* ---- strokes ---- */
+
+  .node rect, .zone rect:first-child {
+    fill: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    stroke: color-mix(in srgb, var(--color-text) 16%, transparent);
+    stroke-width: 1;
+  }
+  .dashed rect { stroke-dasharray: 5 4; fill: none; }
+
+  .edge line, .stub {
+    stroke: color-mix(in srgb, var(--color-text) 24%, transparent);
+    stroke-width: 1;
+  }
+
+  /* The firewall and its trunk are gold because they are what the diagram is
+     about. Not the ONLY gold things, though: `--vlan-iot` in tokens.css is
+     #d4a64a, the identical value to `--color-gold`, so the IOT card's edge and
+     title are the same colour as the trunk. They read apart here - a hairline
+     against a card edge, at opposite corners - but the collision is in the
+     token file rather than in this drawing, and it will turn up again in any
+     diagram where IOT meets the accent. Left alone on purpose: changing
+     `--vlan-iot` would recolour IOT in every other diagram on the site. */
+  .spine { fill: var(--color-gold); }
+  .trunk { stroke: var(--color-gold); stroke-width: 1.5; }
+
+  /* ---- type ----
+
+    Sizes are in user units, not rem: the SVG scales with the column, so a rem
+    here would grow while the drawing around it stayed put. 17 user units in a
+    960-unit box is the same optical size as the body text beside it at this
+    column width. */
+  text { fill: var(--color-text); }
+  .t-node { font-size: 17px; text-anchor: middle; font-weight: 600; }
+  .t-sub { font-size: 14px; text-anchor: middle; fill: var(--color-muted); }
+  .t-spine { font-size: 15px; text-anchor: middle; fill: var(--color-gold); letter-spacing: 0.06em; text-transform: uppercase; }
+  .t-trunk { font-size: 14px; fill: var(--color-gold); }
+  .t-zone { font-size: 16px; font-weight: 700; letter-spacing: 0.02em; }
+  .t-subnet { font-size: 13px; fill: var(--color-muted); font-family: var(--font-mono); }
+  .t-member { font-size: 14px; fill: var(--color-muted); }
+
+  figcaption {
+    font-size: var(--text-xs); color: var(--color-muted);
+    line-height: 1.55; max-width: 60ch;
+  }
+  figcaption strong { color: var(--color-text); font-weight: 600; }
+</style>

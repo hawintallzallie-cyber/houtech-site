@@ -1,0 +1,20 @@
+---
+import Article from '../../../layouts/Article.astro';
+import { lessons, lessonSections } from '../../../data/library';
+
+export function getStaticPaths() {
+  return lessons.map((l, i) => ({
+    params: { slug: l.slug },
+    props: { entry: l, prev: lessons[i - 1], next: lessons[i + 1] },
+  }));
+}
+const { entry, prev, next } = Astro.props;
+---
+<Article
+  entry={entry}
+  sections={lessonSections}
+  backHref="/blog/lessons"
+  backLabel="Lessons"
+  prev={prev}
+  next={next}
+/>

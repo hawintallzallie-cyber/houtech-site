@@ -1,4 +1,5 @@
 @import './tokens.css';
+@import './fonts.css';
 
 *, *::before, *::after { box-sizing: border-box; }
 html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
@@ -9,12 +10,26 @@ body {
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: var(--leading-body);
-  font-variation-settings: 'wdth' 100;
+  /*
+    Google Sans has no width axis, so the old inherited 'wdth' 100 was a
+    no-op that every heading then had to override. Optical sizing is left on
+    auto, which is the only axis the body face actually offers.
+  */
+  font-variation-settings: normal;
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
 }
+/*
+  700, not 800: Google Sans tops out at Bold. Asking for 800 would get a
+  browser-synthesised fake bold, which smears the stems - the exact thing
+  that makes a page look like it is using the wrong font.
+
+  'wdth' 125 is kept because it still does work on anything set in
+  --font-tech. On Google Sans, which has no width axis, it is ignored.
+*/
 h1, h2, h3 {
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
   font-variation-settings: 'wdth' 125;
   line-height: var(--leading-tight);
   letter-spacing: -0.02em;
@@ -50,6 +65,7 @@ a { color: inherit; }
 
 /* Motion starts hidden only when JS + motion are allowed (no flash, no stuck-hidden content) */
 .js-motion [data-reveal] { opacity: 0; transform: translateY(var(--rise)); }
+.js-motion [data-rise] { opacity: 0; transform: translateY(calc(var(--rise) * 0.6)); filter: blur(6px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
